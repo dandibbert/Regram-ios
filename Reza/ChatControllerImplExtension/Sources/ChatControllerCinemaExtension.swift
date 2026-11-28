@@ -8,6 +8,7 @@ import TelegramCore
 import TelegramPresentationData
 import TelegramUIPreferences
 import AccountContext
+import ChatControllerInteraction
 import AppBundle
 import GalleryUI
 import ContextUI
