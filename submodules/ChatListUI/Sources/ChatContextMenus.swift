@@ -1,5 +1,6 @@
 // MARK: Regram
 import RGJoinedChatFolderPicker
+import RGCinemaCore
 import Foundation
 import UIKit
 import SwiftSignalKit
@@ -459,6 +460,19 @@ func chatContextMenuItems(context: AccountContext, peerId: EnginePeer.Id, promoI
                                              |> deliverOnMainQueue).startStandalone(completed: {
                                         f(.default)
                                     })
+                                })))
+                            }
+
+                            // MARK: Regram — cinema channel toggle.
+                            if !isSavedMessages, case let .channel(channel) = peer, !channel.flags.contains(.hasGeo) {
+                                let accountId = context.account.peerId.toInt64()
+                                let channelPeerId = channel.id.toInt64()
+                                let isCinema = CinemaPreferencesStore.shared.isCinemaChannel(accountId: accountId, peerId: channelPeerId)
+                                items.append(.action(ContextMenuActionItem(text: isCinema ? "取消影院频道" : "设为影院频道", icon: { theme in
+                                    generateTintedImage(image: UIImage(bundleImageName: isCinema ? "Chat/Context Menu/Pause" : "Chat/Context Menu/Play"), color: theme.contextMenu.primaryColor)
+                                }, action: { _, f in
+                                    _ = CinemaPreferencesStore.shared.toggleCinemaChannel(accountId: accountId, peerId: channelPeerId)
+                                    f(.default)
                                 })))
                             }
                         } else {

@@ -31,6 +31,8 @@ rgdeps = [
     "//Reza/RGJoinedChatFolderPicker:RGJoinedChatFolderPicker", # MARK: Regram
     "//Reza/RGGHSettings:RGGHSettings",
     "//Reza/RGPangu:RGPangu",
+    "//Reza/RGCinemaCore:RGCinemaCore", # MARK: Regram
+    "//Reza/RGCinemaUI:RGCinemaUI", # MARK: Regram
     # "//Reza/RGContentAnalysis:RGContentAnalysis"
 ]
 

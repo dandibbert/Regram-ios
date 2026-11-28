@@ -3,6 +3,8 @@ import RGProUI // MARK: Regram
 import RGJoinedChatFolderPicker
 import RGSimpleSettings
 import RGStrings
+import RGCinemaCore
+import RGCinemaUI
 import Foundation
 import UIKit
 import Postbox
@@ -336,6 +338,14 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
     
     let galleryHiddenMesageAndMediaDisposable = MetaDisposable()
     let temporaryHiddenGalleryMediaDisposable = MetaDisposable()
+
+    // MARK: Regram — Cinema channel state.
+    var cinemaOverlayController: CinemaChannelController?
+    var cinemaOverlayManuallyHidden: Bool = false
+    var cinemaLastObservedEnabled: Bool = false
+    var cinemaPreferencesObserver: NSObjectProtocol?
+    var cinemaReturnBannerView: UIView?
+    weak var activeCinemaGalleryController: GalleryController?
     
     let galleryPresentationContext = PresentationContext()
 
@@ -6275,6 +6285,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                 guard let strongSelf = self, let peer = strongSelf.presentationInterfaceState.renderedPeer?.chatMainPeer else {
                     return
                 }
+                let cinemaItems = strongSelf.cinemaContextMenuItems()
                 
                 let items: Signal<[ContextMenuItem], NoError>
                 switch chatLocation {
@@ -6329,6 +6340,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                             f(.dismissWithoutContent)
                             self?.interfaceInteraction?.beginMessageSearch(.everything, "")
                         })))
+                        items.append(contentsOf: cinemaItems)
                                                 
                         return items
                     }
@@ -6653,6 +6665,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                     (self.navigationController as? NavigationController)?.pushViewController(controller)
                 })))
             }
+            summaryItems.append(contentsOf: self.cinemaContextMenuItems())
             if peerId == self.context.account.peerId {
                 PeerInfoScreenImpl.openSavedMessagesMoreMenu(context: self.context, sourceController: self, isViewingAsTopics: false, sourceView: self.navigationBar?.navigationButtonContextContainer(sourceView: sourceNode.view) ?? sourceNode.view, gesture: gesture, additionalItems: summaryItems)
             } else if peerId.namespace == Namespaces.Peer.CloudUser {
@@ -7385,6 +7398,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         if let observer = rgSpoilerSettingsObserver { NotificationCenter.default.removeObserver(observer) }
         if let observer = rgRevokedMarkerObserver { NotificationCenter.default.removeObserver(observer) }
         if let observer = rgShowHiddenPinnedMessagesObserver { NotificationCenter.default.removeObserver(observer) }
+        if let observer = self.cinemaPreferencesObserver { NotificationCenter.default.removeObserver(observer) }
         let _ = ChatControllerCount.modify { value in
             return value - 1
         }
@@ -7548,6 +7562,8 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
     func updateStatusBarPresentation(animated: Bool = false) {
         if !self.galleryPresentationContext.controllers.isEmpty, let statusBarStyle = (self.galleryPresentationContext.controllers.last?.0 as? ViewController)?.statusBar.statusBarStyle {
             self.statusBar.updateStatusBarStyle(statusBarStyle, animated: animated)
+        } else if let cinemaStatusBarStyle = self.cinemaOverlayController?.statusBar.statusBarStyle, self.isCinemaOverlayActive {
+            self.statusBar.updateStatusBarStyle(cinemaStatusBarStyle, animated: animated)
         } else {
             switch self.presentationInterfaceState.mode {
             case let .standard(standardMode):
@@ -7599,6 +7615,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         })
         
         self.currentContextController?.updateTheme(presentationData: self.presentationData)
+        self.updateCinemaThemeIfNeeded()
     }
     
     func updateNavigationBarPresentation() {
@@ -8042,11 +8059,14 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             }
             self.updateStatusBarPresentation()
         }
+        self.setupCinemaObserverIfNeeded()
     }
     
     override public func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         self.forwardSideListAppearance(.willAppear, animated: animated)
+        self.syncCinemaOverlayVisibility()
+        self.cinemaOverlayController?.refreshOnAppear()
 
         self.walletTransferAnimationsVisible = true
         self.chatDisplayNode.historyNode.forEachVisibleMessageItemNode { itemNode in
@@ -8869,6 +8889,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             self.additionalNavigationBarBackgroundHeight = value
             self.additionalNavigationBarHitTestSlop = hitTestSlop
         })
+        self.layoutCinemaOverlayIfNeeded(layout, navigationBarHeight: self.navigationLayout(layout: layout).navigationFrame.maxY, transition: transition)
         
         if case .compact = layout.metrics.widthClass {
             let hasOverlayNodes = self.context.sharedContext.mediaManager.overlayMediaManager.controller?.hasNodes ?? false

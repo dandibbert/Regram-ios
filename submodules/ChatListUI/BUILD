@@ -12,6 +12,7 @@ rgdeps = [
     "//Reza/RGAPIToken:RGAPIToken",
     "//Reza/RGStrings:RGStrings",
     "//Reza/RGJoinedChatFolderPicker:RGJoinedChatFolderPicker", # MARK: Regram
+    "//Reza/RGCinemaCore:RGCinemaCore", # MARK: Regram
 ]
 rgsrcs = [
     "//Reza/RGChatListSimpleSettingsSignal:RGChatListSimpleSettingsSignal",

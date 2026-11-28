@@ -791,6 +791,11 @@ public class GalleryController: ViewController, StandalonePresentableController,
     public var centralItemUpdated: ((MessageId) -> Void)?
     public var onDidAppear: (() -> Void)?
     public var useSimpleAnimation: Bool = false
+
+    // MARK: Regram — cinema channel playback completion & dismissal hooks.
+    public var onVideoPlaybackCompleted: ((MessageId) -> Void)?
+    public var onDismissed: (() -> Void)?
+    private var didNotifyDismissed: Bool = false
     
     public var navigateToMessageContext: ((EngineMessage) -> Void)?
     
@@ -1042,6 +1047,12 @@ public class GalleryController: ViewController, StandalonePresentableController,
                                     configuration: configuration,
                                     translateToLanguage: translateToLanguage,
                                     peerIsCopyProtected: view.peerIsCopyProtected,
+                                    playbackCompleted: { [weak strongSelf, messageId = entry.entry.message.id] in
+                                        guard let strongSelf else { return }
+                                        DispatchQueue.main.async {
+                                            strongSelf.onVideoPlaybackCompleted?(messageId)
+                                        }
+                                    },
                                     performAction: strongSelf.performAction,
                                     openActionOptions: strongSelf.openActionOptions,
                                     storeMediaPlaybackState: strongSelf.actionInteraction?.storeMediaPlaybackState ?? { _, _, _ in },
@@ -1492,11 +1503,22 @@ public class GalleryController: ViewController, StandalonePresentableController,
     @objc private func donePressed() {
         self.dismiss(forceAway: false)
     }
+
+    // MARK: Regram — programmatic dismiss for cinema channel auto-next advance.
+    public func dismissFromCinema() {
+        self.dismiss(forceAway: true)
+    }
     
     func willDismiss() {
         if let chatController = self.baseNavigationController?.topViewController as? ChatController {
             chatController.updatePushedTransition(0.0, transition: .immediate)
         }
+    }
+
+    private func notifyDismissedIfNeeded() {
+        guard !self.didNotifyDismissed else { return }
+        self.didNotifyDismissed = true
+        self.onDismissed?()
     }
     
     func dismiss(forceAway: Bool) {
@@ -1512,6 +1534,7 @@ public class GalleryController: ViewController, StandalonePresentableController,
                 self?.actionInteraction?.updateCanReadHistory(true)
                 self?._hiddenMedia.set(.single(nil))
                 self?.presentingViewController?.dismiss(animated: false, completion: nil)
+                self?.notifyDismissedIfNeeded()
             }
         }
         
@@ -1596,6 +1619,7 @@ public class GalleryController: ViewController, StandalonePresentableController,
             self?.actionInteraction?.updateCanReadHistory(true)
             self?._hiddenMedia.set(.single(nil))
             self?.presentingViewController?.dismiss(animated: false, completion: nil)
+            self?.notifyDismissedIfNeeded()
         }
         
         self.galleryNode.beginCustomDismiss = { [weak self] animationType in
@@ -1643,6 +1667,7 @@ public class GalleryController: ViewController, StandalonePresentableController,
             }
             
             self.presentingViewController?.dismiss(animated: false, completion: nil)
+            self.notifyDismissedIfNeeded()
         }
         
         self.galleryNode.controlsVisibilityChanged = { [weak self] visible in
@@ -1700,6 +1725,12 @@ public class GalleryController: ViewController, StandalonePresentableController,
                 displayInfoOnTop: displayInfoOnTop,
                 configuration: self.configuration,
                 peerIsCopyProtected: self.peerIsCopyProtected,
+                playbackCompleted: { [weak self, messageId = entry.entry.message.id] in
+                    guard let self else { return }
+                    DispatchQueue.main.async {
+                        self.onVideoPlaybackCompleted?(messageId)
+                    }
+                },
                 performAction: self.performAction,
                 openActionOptions: self.openActionOptions,
                 storeMediaPlaybackState: self.actionInteraction?.storeMediaPlaybackState ?? { _, _, _ in },
