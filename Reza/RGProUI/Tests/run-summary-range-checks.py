@@ -50,11 +50,16 @@ final class RGSimpleSettings {static let shared=RGSimpleSettings();var messageSu
   }
   context.engine.messages.output=[(.init(messages:[one],completed:false),.init(cursor:1)),(.init(messages:[],completed:true,rgRequestFailed:true),.init(cursor:2))]
   load();wait{!loader!.loading};precondition(loader!.messages.isEmpty && loader!.errorKey=="Summary.RangeFailed", "Later-page failures must not publish accumulated partial text")
+  let older=Message(id:8,timestamp:50,text:"before lower bound")
+  context.engine.messages.calls=0;context.engine.messages.output=[(.init(messages:[one],completed:false),.init(cursor:1)),(.init(messages:[one,older],completed:false),.init(cursor:2))]
+  load();wait{!loader!.loading};precondition(loader!.messages.map(\\.id)==[1] && loader!.errorKey==nil && context.engine.messages.calls==2, "Lower-bound older page must stop pagination immediately")
+  context.engine.messages.calls=0;context.engine.messages.output=[(.init(messages:[older],completed:false),.init(cursor:1))]
+  load();wait{!loader!.loading};precondition(loader!.messages.isEmpty && loader!.errorKey=="Summary.RangeEmpty" && context.engine.messages.calls==1, "All-older first page must stop with Summary.RangeEmpty")
   context.engine.messages.output=[(.init(messages:[],completed:false),.init(cursor:8)),(.init(messages:[],completed:false),.init(cursor:8))]
   load();wait{!loader!.loading};precondition(loader!.errorKey=="Summary.RangeFailed")
   load();wait{context.engine.messages.pending != nil};loader!.cancel();context.engine.messages.pending?.putNext((.init(messages:[one],completed:true),.init(cursor:1)));precondition(loader!.messages.isEmpty && !loader!.loading && context.engine.messages.cancelled>0)
   weak var weakLoader=loader;loader=nil;wait{weakLoader==nil}
-  print("Production summary range checks passed: opt-in, chat/topic date bounds, paginated deduplication, protected/ephemeral exclusion, UTF-8 budget, stalled paging, cancellation and release.")
+  print("Production summary range checks passed: opt-in, chat/topic date bounds, paginated deduplication, lower-bound early stop, protected/ephemeral exclusion, UTF-8 budget, stalled paging, cancellation and release.")
  }
 }
 '''.replace('\\\\.id','\\.id')

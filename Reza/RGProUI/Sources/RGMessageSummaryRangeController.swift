@@ -29,7 +29,7 @@ private final class RGSummaryRangeLoader: ObservableObject {
         let token = UUID(); generation = token; loading = true
         let lower = Int32(from.timeIntervalSince1970), upper = Int32(to.timeIntervalSince1970)
         let location = SearchMessagesLocation.peer(peerId: peerId, fromId: nil, tags: nil, reactions: nil, threadId: threadId, minDate: lower, maxDate: upper)
-        var seen = Set<MessageId>(), accumulated: [Message] = [], bytes = 0, pages = 0
+        var seenAll = Set<MessageId>(), accumulated: [Message] = [], bytes = 0, pages = 0
         func page(_ state: SearchMessagesState?) {
             guard self.generation == token else { return }
             self.request.set((self.context.engine.messages.searchMessages(location: location, query: "", state: state, limit: 100) |> take(1)
@@ -38,13 +38,21 @@ private final class RGSummaryRangeLoader: ObservableObject {
                 guard let (result, next) = result else { self.loading = false; self.errorKey = "Summary.RangeFailed"; return }
                 guard !result.rgRequestFailed else { self.loading = false; self.errorKey = "Summary.RangeFailed"; return }
                 pages += 1
-                for message in result.messages where message.timestamp >= lower && message.timestamp <= upper && seen.insert(message.id).inserted {
+                var pageNewCount = 0
+                var pageAllOlderThanLower = true
+                for message in result.messages where seenAll.insert(message.id).inserted {
+                    pageNewCount += 1
+                    if message.timestamp >= lower {
+                        pageAllOlderThanLower = false
+                    }
+                    guard message.timestamp >= lower && message.timestamp <= upper else { continue }
                     guard !message.rgTextContent.isEmpty, !message.containsSecretMedia, !message.isCopyProtected() else { continue }
                     bytes += message.rgTextContent.utf8.count + 10
                     accumulated.append(message)
                 }
                 guard bytes <= 64000, accumulated.count <= 5000, pages <= 100 else { self.loading = false; self.errorKey = "Summary.RangeTooLarge"; return }
-                if result.completed {
+                let reachedLowerBound = pageNewCount > 0 && pageAllOlderThanLower
+                if result.completed || reachedLowerBound {
                     self.messages = accumulated.sorted { $0.index < $1.index }; self.loading = false
                     if self.messages.isEmpty { self.errorKey = "Summary.RangeEmpty" }
                 } else if state == next { self.loading = false; self.errorKey = "Summary.RangeFailed" }
@@ -55,6 +63,7 @@ private final class RGSummaryRangeLoader: ObservableObject {
     }
 }
 private struct RGSummaryRangeView: View {
+    private enum Boundary { case from, to }
     @Environment(\.lang) private var lang
     @Environment(\.rgSettingsColors) private var colors
     @ObservedObject var loader: RGSummaryRangeLoader
@@ -63,6 +72,8 @@ private struct RGSummaryRangeView: View {
     @State private var preset = "hour"
     @State private var start = Date().addingTimeInterval(-3600)
     @State private var end = Date()
+    @State private var upperBound = Date()
+    @State private var editingBoundary: Boundary?
     var body: some View {
         RGSettingsList {
             RGSettingsSection(footer: Text("Summary.RangeNotice".i18n(lang))) {
@@ -72,12 +83,34 @@ private struct RGSummaryRangeView: View {
                     Text("Summary.LastDay".i18n(lang)).tag("day")
                     Text("Summary.CustomRange".i18n(lang)).tag("custom")
                 }.pickerStyle(.menu).disabled(loader.loading)
+                .onChange(of: preset) { newValue in
+                    editingBoundary = nil
+                    if newValue == "custom" {
+                        let now = Date()
+                        upperBound = now
+                        if end > now { end = now }
+                        if start > end { start = end }
+                    }
+                }
                 if preset == "custom" {
-                    DatePicker("Summary.From".i18n(lang), selection: $start, in: ...Date()).disabled(loader.loading)
-                    DatePicker("Summary.To".i18n(lang), selection: $end, in: ...Date()).disabled(loader.loading)
+                    boundaryRow("Summary.From", date: start, boundary: .from)
+                    if editingBoundary == .from && !loader.loading {
+                        DatePicker("Summary.From".i18n(lang), selection: $start, in: ...upperBound)
+                            .datePickerStyle(.wheel)
+                            .labelsHidden()
+                            .disabled(loader.loading)
+                    }
+                    boundaryRow("Summary.To", date: end, boundary: .to)
+                    if editingBoundary == .to && !loader.loading {
+                        DatePicker("Summary.To".i18n(lang), selection: $end, in: ...upperBound)
+                            .datePickerStyle(.wheel)
+                            .labelsHidden()
+                            .disabled(loader.loading)
+                    }
                 }
                 Button((loader.loading ? "Common.Cancel" : "Summary.LoadRange").i18n(lang)) {
                     if loader.loading { loader.cancel(); return }
+                    editingBoundary = nil
                     let now = Date()
                     let from = preset == "today" ? Calendar.current.startOfDay(for: now) : preset == "day" ? now.addingTimeInterval(-86400) : preset == "custom" ? start : now.addingTimeInterval(-3600)
                     loader.load(from: from, to: preset == "custom" ? end : now)
@@ -93,6 +126,27 @@ private struct RGSummaryRangeView: View {
             }
             if !selectedMessages.isEmpty { RGSettingsSection { Button("Summary.OnlySelected".i18n(lang)) { open(selectedMessages) } } }
         }.environment(\.locale, Locale(identifier: lang)).onDisappear { loader.cancel() }
+    }
+    private func boundaryRow(_ key: String, date: Date, boundary: Boundary) -> some View {
+        Button {
+            editingBoundary = editingBoundary == boundary ? nil : boundary
+        } label: {
+            HStack {
+                Text(key.i18n(lang)).foregroundColor(colors.primary)
+                Spacer()
+                Text(formattedDate(date)).foregroundColor(editingBoundary == boundary ? colors.accent : colors.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .disabled(loader.loading)
+    }
+    private func formattedDate(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        formatter.locale = Locale(identifier: lang)
+        return formatter.string(from: date)
     }
 }
 public func rgMessageSummaryRangeController(context: AccountContext, peerId: PeerId, threadId: Int64?, selectedMessages: [Message] = []) -> ViewController? {

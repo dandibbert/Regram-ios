@@ -1902,6 +1902,7 @@ final class ContextControllerExtractedPresentationNode: ASDisplayNode, ContextCo
                     
                     currentContentScreenFrame = CGRect(origin: putBackInfo.location, size: CGSize(width: 1.0, height: 1.0))
                 } else {
+                    completion()
                     return
                 }
             case let .reference(source):
@@ -1915,6 +1916,7 @@ final class ContextControllerExtractedPresentationNode: ASDisplayNode, ContextCo
                         currentContentScreenFrame = convertFrame(putBackInfo.referenceView.bounds.inset(by: putBackInfo.insets), from: putBackInfo.referenceView, to: self.view)
                     }
                 } else {
+                    completion()
                     return
                 }
             case let .extracted(source):
@@ -1974,6 +1976,7 @@ final class ContextControllerExtractedPresentationNode: ASDisplayNode, ContextCo
                         contentParentGlobalFrameOffsetX = layout.size.width
                     }
                 } else {
+                    completion()
                     return
                 }
             case let .controller(source):
@@ -1985,6 +1988,7 @@ final class ContextControllerExtractedPresentationNode: ASDisplayNode, ContextCo
                     //TODO:
                     currentContentScreenFrame = CGRect(origin: CGPoint(), size: CGSize(width: 1.0, height: 1.0))
                 } else {
+                    completion()
                     return
                 }
             }

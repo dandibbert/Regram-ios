@@ -307,6 +307,18 @@ public final class LegacySwiftUIController: LegacyController {
         controller.didMove(toParent: self)
     }
 
+    override public func dismiss(animated flag: Bool, completion: (() -> Void)? = nil) {
+        if let hosted = self.legacyController, hosted.presentedViewController != nil {
+            hosted.dismiss(animated: flag, completion: completion)
+            return
+        }
+        if let root = self.view.window?.rootViewController, root.presentedViewController != nil {
+            root.dismiss(animated: flag, completion: completion)
+            return
+        }
+        super.dismiss(animated: flag, completion: completion)
+    }
+
     @available(*, unavailable)
     public required init(coder _: NSCoder) {
         fatalError("init(coder:) has not been implemented")

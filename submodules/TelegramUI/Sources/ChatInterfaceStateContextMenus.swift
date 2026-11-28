@@ -1726,9 +1726,11 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
         if !isCopyProtected, messages.contains(where: rgCanCorrectAds) {
             rgCollect(.adSample, .action(ContextMenuActionItem(text: (rgWasAdFiltered ? "AdSamples.OriginalAction" : "AdSamples.Action").i18n(chatPresentationInterfaceState.strings.rgLanguageCode), icon: { theme in
                 generateTintedImage(image: UIImage(systemName: "text.badge.checkmark"), color: theme.contextMenu.primaryColor)
-            }, action: { _, dismiss in
-                dismiss(.default)
-                if let controller = rgAdSampleController(context: context, messages: messages) { controllerInteraction.navigationController()?.pushViewController(controller) }
+            }, action: { controller, dismiss in
+                let open = {
+                    if let result = rgAdSampleController(context: context, messages: messages) { controllerInteraction.navigationController()?.pushViewController(result) }
+                }
+                if let controller { controller.dismiss(completion: open) } else { dismiss(.default); open() }
             })))
         }
 
@@ -1737,10 +1739,12 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
         if RGSimpleSettings.shared.messageSummaryEnabled, !message.isCopyProtected(), !message.containsSecretMedia, message.id.peerId.namespace != Namespaces.Peer.SecretChat, !message.rgTextContent.isEmpty || summaryIds?.isEmpty == false {
             rgCollect(.summarize, .action(ContextMenuActionItem(text: "Summary.Action".i18n(chatPresentationInterfaceState.strings.rgLanguageCode), icon: { theme in
                 generateTintedImage(image: UIImage(systemName: "text.badge.star"), color: theme.contextMenu.primaryColor)
-            }, action: { _, f in
-                f(.default)
-                guard RGSimpleSettings.shared.messageSummaryEnabled else { return }
-                if let controller = rgMessageSummaryRangeController(context: context, peerId: message.id.peerId, threadId: chatPresentationInterfaceState.chatLocation.threadId, selectedMessages: messages) { controllerInteraction.navigationController()?.pushViewController(controller) }
+            }, action: { controller, f in
+                let open = {
+                    guard RGSimpleSettings.shared.messageSummaryEnabled else { return }
+                    if let result = rgMessageSummaryRangeController(context: context, peerId: message.id.peerId, threadId: chatPresentationInterfaceState.chatLocation.threadId, selectedMessages: messages) { controllerInteraction.navigationController()?.pushViewController(result) }
+                }
+                if let controller { controller.dismiss(completion: open) } else { f(.default); open() }
             })))
         }
         // MARK: Regram — capture exactly the displayed single message, excluding protected content.
@@ -1778,11 +1782,13 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
             let saved = RGMessageBookmarks.shared.bookmark(accountId: context.account.peerId.toInt64(), messageId: bookmarkId) != nil
             rgCollect(.bookmark, .action(ContextMenuActionItem(text: (saved ? "Bookmarks.EditTags" : "Bookmarks.Add").i18n(chatPresentationInterfaceState.strings.rgLanguageCode), icon: { theme in
                 return generateTintedImage(image: UIImage(systemName: saved ? "bookmark.fill" : "bookmark"), color: theme.contextMenu.primaryColor)
-            }, action: { _, f in
-                f(.default)
-                if let controller = rgBookmarkMessageController(context: context, message: message) {
-                    controllerInteraction.navigationController()?.pushViewController(controller)
+            }, action: { controller, f in
+                let open = {
+                    if let result = rgBookmarkMessageController(context: context, message: message) {
+                        controllerInteraction.navigationController()?.pushViewController(result)
+                    }
                 }
+                if let controller { controller.dismiss(completion: open) } else { f(.default); open() }
             })))
         }
 
@@ -1790,11 +1796,13 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
         if messages.count == 1, message.rgEditHistory != nil {
             rgCollect(.editHistory, .action(ContextMenuActionItem(text: "EditHistory.Title".i18n(chatPresentationInterfaceState.strings.baseLanguageCode), icon: { theme in
                 return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Time"), color: theme.contextMenu.primaryColor)
-            }, action: { _, f in
-                f(.default)
-                if let controller = rgEditHistoryController(context: context, message: message) {
-                    controllerInteraction.navigationController()?.pushViewController(controller)
+            }, action: { controller, f in
+                let open = {
+                    if let result = rgEditHistoryController(context: context, message: message) {
+                        controllerInteraction.navigationController()?.pushViewController(result)
+                    }
                 }
+                if let controller { controller.dismiss(completion: open) } else { f(.default); open() }
             })))
         }
 

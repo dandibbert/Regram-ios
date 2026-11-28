@@ -6659,10 +6659,12 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             // MARK: Regram — no summary action while the feature is disabled.
             var summaryItems: [ContextMenuItem] = []
             if RGSimpleSettings.shared.messageSummaryEnabled, peerId.namespace != Namespaces.Peer.SecretChat {
-                summaryItems.append(.action(ContextMenuActionItem(text: "Summary.RangeAction".i18n(self.presentationData.strings.rgLanguageCode), icon: { theme in generateTintedImage(image: UIImage(systemName: "text.badge.star"), color: theme.contextMenu.primaryColor) }, action: { [weak self] _, f in
-                    f(.default)
-                    guard let self, let controller = rgMessageSummaryRangeController(context: self.context, peerId: peerId, threadId: self.chatLocation.threadId) else { return }
-                    (self.navigationController as? NavigationController)?.pushViewController(controller)
+                summaryItems.append(.action(ContextMenuActionItem(text: "Summary.RangeAction".i18n(self.presentationData.strings.rgLanguageCode), icon: { theme in generateTintedImage(image: UIImage(systemName: "text.badge.star"), color: theme.contextMenu.primaryColor) }, action: { [weak self] controller, f in
+                    let open = { [weak self] in
+                        guard let self, let result = rgMessageSummaryRangeController(context: self.context, peerId: peerId, threadId: self.chatLocation.threadId) else { return }
+                        (self.navigationController as? NavigationController)?.pushViewController(result)
+                    }
+                    if let controller { controller.dismiss(completion: open) } else { f(.default); open() }
                 })))
             }
             summaryItems.append(contentsOf: self.cinemaContextMenuItems())
