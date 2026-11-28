@@ -177,7 +177,7 @@ extension ChatControllerImpl {
                         self?.effectiveNavigationController
                     },
                     onPopBack: { [weak self] in
-                        (self?.navigationController as? NavigationController)?.popViewController(animated: true)
+                        let _ = (self?.navigationController as? NavigationController)?.popViewController(animated: true)
                     },
                     onSwitchToChat: { [weak self] in
                         guard let self else { return }
