@@ -624,6 +624,10 @@ public protocol CustomViewControllerNavigationDataSummary: AnyObject {
     }
     
     override open func dismiss(animated flag: Bool, completion: (() -> Void)? = nil) {
+        if self.presentedViewController != nil {
+            super.dismiss(animated: flag, completion: completion)
+            return
+        }
         if let navigationController = self.navigationController as? NavigationController {
             var animated = flag
             if case .standaloneModal = self.navigationPresentation {

@@ -80,6 +80,22 @@ public final class CinemaChannelController: ViewController {
         updateSafeAreaModel(layout: layout)
     }
 
+    override public func dismiss(animated flag: Bool, completion: (() -> Void)? = nil) {
+        if self.presentedViewController != nil {
+            super.dismiss(animated: flag, completion: completion)
+            return
+        }
+        if let hosted = self.hostingController, hosted.presentedViewController != nil {
+            hosted.dismiss(animated: flag, completion: completion)
+            return
+        }
+        if let root = self.view.window?.rootViewController, root.presentedViewController != nil {
+            root.dismiss(animated: flag, completion: completion)
+            return
+        }
+        completion?()
+    }
+
     public func refreshOnAppear() {
         self.viewModel.refreshOnAppear()
     }
@@ -163,6 +179,22 @@ public final class CinemaDetailController: ViewController {
         super.containerLayoutUpdated(layout, transition: transition)
         self.hostingController?.view.frame = CGRect(origin: .zero, size: layout.size)
         updateSafeAreaModel(layout: layout)
+    }
+
+    override public func dismiss(animated flag: Bool, completion: (() -> Void)? = nil) {
+        if self.presentedViewController != nil {
+            super.dismiss(animated: flag, completion: completion)
+            return
+        }
+        if let hosted = self.hostingController, hosted.presentedViewController != nil {
+            hosted.dismiss(animated: flag, completion: completion)
+            return
+        }
+        if let root = self.view.window?.rootViewController, root.presentedViewController != nil {
+            root.dismiss(animated: flag, completion: completion)
+            return
+        }
+        super.dismiss(animated: flag, completion: completion)
     }
 
     private func updateSafeAreaModel(layout: ContainerViewLayout?) {

@@ -308,6 +308,10 @@ public final class LegacySwiftUIController: LegacyController {
     }
 
     override public func dismiss(animated flag: Bool, completion: (() -> Void)? = nil) {
+        if self.presentedViewController != nil {
+            super.dismiss(animated: flag, completion: completion)
+            return
+        }
         if let hosted = self.legacyController, hosted.presentedViewController != nil {
             hosted.dismiss(animated: flag, completion: completion)
             return

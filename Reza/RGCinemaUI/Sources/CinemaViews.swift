@@ -1822,7 +1822,6 @@ private struct CinemaSearchHistoryStrip: View {
 private struct CinemaHistorySheetView: View {
     @ObservedObject var viewModel: CinemaChannelViewModel
     let palette: CinemaPalette
-    @Environment(\.dismiss) private var dismiss
     @State private var tabIndex = 0
 
     private static let timeFormatter: RelativeDateTimeFormatter = {
@@ -1857,7 +1856,7 @@ private struct CinemaHistorySheetView: View {
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button("完成") {
-                        dismiss()
+                        viewModel.showHistorySheet = false
                     }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -2024,7 +2023,6 @@ private struct CinemaHistorySheetView: View {
                         .contentShape(Rectangle())
                         .onTapGesture {
                             viewModel.applySearchHistory(query)
-                            dismiss()
                         }
                     }
                 }
@@ -2040,7 +2038,6 @@ private struct CinemaHistorySheetView: View {
 private struct CinemaSettingsSheetView: View {
     @ObservedObject var viewModel: CinemaChannelViewModel
     let palette: CinemaPalette
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationView {
@@ -2125,7 +2122,7 @@ private struct CinemaSettingsSheetView: View {
 
                         settingsGroup(title: "缓存与索引") {
                             Button(action: {
-                                dismiss()
+                                viewModel.showSettingsSheet = false
                                 viewModel.refreshChannel()
                             }) {
                                 HStack {
@@ -2164,8 +2161,11 @@ private struct CinemaSettingsSheetView: View {
 
                         settingsGroup(title: nil) {
                             Button(role: .destructive, action: {
-                                dismiss()
-                                viewModel.onDisableCinemaMode?()
+                                let disable = viewModel.onDisableCinemaMode
+                                viewModel.showSettingsSheet = false
+                                DispatchQueue.main.async {
+                                    disable?()
+                                }
                             }) {
                                 HStack {
                                     Spacer()
@@ -2189,7 +2189,7 @@ private struct CinemaSettingsSheetView: View {
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("完成") {
-                        dismiss()
+                        viewModel.showSettingsSheet = false
                     }
                 }
             }

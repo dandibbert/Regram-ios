@@ -323,6 +323,9 @@ extension ChatControllerImpl {
 
     private func teardownCinemaOverlayAndBanner() {
         if let overlay = self.cinemaOverlayController {
+            if let presented = self.presentedViewController, !presented.isBeingDismissed {
+                self.dismiss(animated: true, completion: nil)
+            }
             overlay.view.isHidden = true
             overlay.willMove(toParent: nil)
             overlay.view.removeFromSuperview()
