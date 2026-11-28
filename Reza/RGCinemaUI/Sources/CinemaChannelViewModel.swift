@@ -8,6 +8,7 @@ import SwiftSignalKit
 import AccountContext
 import TelegramPresentationData
 import TinyThumbnail
+import MediaResources
 import RGCinemaCore
 
 @MainActor
@@ -122,9 +123,9 @@ public final class CinemaChannelViewModel: ObservableObject {
         let presentation = context.sharedContext.currentPresentationData.with { $0 }
         let theme = presentation.theme
         self.isDarkTheme = theme.overallDarkAppearance
-        self.accentColor = Color(theme.list.itemAccentColor)
-        self.themeBackgroundColor = Color(theme.list.plainBackgroundColor)
-        self.themeElevatedColor = Color(theme.list.itemBlocksBackgroundColor)
+        self.accentColor = Color(uiColor: theme.list.itemAccentColor)
+        self.themeBackgroundColor = Color(uiColor: theme.list.plainBackgroundColor)
+        self.themeElevatedColor = Color(uiColor: theme.list.itemBlocksBackgroundColor)
 
         let prefs = CinemaPreferencesStore.shared.preferences
         self.sortOrder = prefs.sortOrder
@@ -164,9 +165,9 @@ public final class CinemaChannelViewModel: ObservableObject {
 
     public func updateTheme(_ theme: PresentationTheme) {
         self.isDarkTheme = theme.overallDarkAppearance
-        self.accentColor = Color(theme.list.itemAccentColor)
-        self.themeBackgroundColor = Color(theme.list.plainBackgroundColor)
-        self.themeElevatedColor = Color(theme.list.itemBlocksBackgroundColor)
+        self.accentColor = Color(uiColor: theme.list.itemAccentColor)
+        self.themeBackgroundColor = Color(uiColor: theme.list.plainBackgroundColor)
+        self.themeElevatedColor = Color(uiColor: theme.list.itemBlocksBackgroundColor)
     }
 
     public var isSearching: Bool {
@@ -903,7 +904,8 @@ public final class CinemaChannelViewModel: ObservableObject {
         for message in messages {
             guard let file = Self.extractVideoFile(from: message) else { continue }
             let duration = Double(file.duration ?? 0)
-            let dimensions = file.dimensions?.size ?? .zero
+            let width = Int(file.dimensions?.width ?? 0)
+            let height = Int(file.dimensions?.height ?? 0)
             let isCached = mediaBox.completedResourcePath(file.resource) != nil
             let uniqueKey = "\(message.id.peerId.toInt64()):\(message.id.namespace):\(message.id.id)"
             let position = Self.extractPlaybackPosition(from: message) ?? historyByKey[uniqueKey]
@@ -916,8 +918,8 @@ public final class CinemaChannelViewModel: ObservableObject {
                 fileName: file.fileName,
                 duration: duration,
                 fileSize: file.size ?? 0,
-                width: Int(dimensions.width),
-                height: Int(dimensions.height),
+                width: width,
+                height: height,
                 playbackPosition: position,
                 isCached: isCached
             )

@@ -9,6 +9,7 @@ package_group(
     packages = [
         # MARK: Regram — existing custom modules and retained Watch interop own storage access.
         "//Reza/RGChatHistoryProcessing",
+        "//Reza/RGCinemaUI",
         "//Reza/RGCommonGroupMessagesUI",
         "//Reza/RGDebugUI",
         "//Reza/RGItemListUI",

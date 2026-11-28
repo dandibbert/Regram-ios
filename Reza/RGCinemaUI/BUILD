@@ -16,6 +16,7 @@ swift_library(
         "//submodules/AccountContext:AccountContext",
         "//submodules/TelegramPresentationData:TelegramPresentationData",
         "//submodules/TinyThumbnail:TinyThumbnail",
+        "//submodules/MediaResources:MediaResources",
     ],
     visibility = [
         "//visibility:public",

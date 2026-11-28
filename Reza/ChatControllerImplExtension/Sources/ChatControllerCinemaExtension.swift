@@ -6,7 +6,9 @@ import Display
 import AsyncDisplayKit
 import TelegramCore
 import TelegramPresentationData
+import TelegramUIPreferences
 import AccountContext
+import AppBundle
 import GalleryUI
 import ContextUI
 import MediaResources
