@@ -27,7 +27,7 @@ class ResolvedCodesigningData:
 
 
 class BazelCommandLine:
-    def __init__(self, bazel, override_bazel_version, override_xcode_version, bazel_user_root):
+    def __init__(self, bazel, override_bazel_version, override_xcode_version, bazel_user_root, bazel_startup_args=None):
         self.build_environment = BuildEnvironment(
             base_path=os.getcwd(),
             bazel_path=bazel,
@@ -36,6 +36,7 @@ class BazelCommandLine:
         )
         self.bazel = bazel
         self.bazel_user_root = bazel_user_root
+        self.bazel_startup_args = shlex.split(bazel_startup_args) if bazel_startup_args else []
         self.lock = False
         self.remote_cache = None
         self.cache_dir = None
@@ -211,6 +212,8 @@ class BazelCommandLine:
         combined_arguments = []
         if self.bazel_user_root is not None:
             combined_arguments += ['--output_user_root={}'.format(self.bazel_user_root)]
+        if self.bazel_startup_args:
+            combined_arguments += self.bazel_startup_args
         return combined_arguments
 
     def invoke_clean(self):
@@ -262,6 +265,8 @@ class BazelCommandLine:
             combined_arguments += ['--keep_going']
         if self.show_actions:
             combined_arguments += ['--subcommands']
+        if self.additional_args:
+            combined_arguments += self.additional_args
 
         return combined_arguments
 
@@ -322,6 +327,8 @@ class BazelCommandLine:
         combined_arguments += self.configuration_args
         if self.profile_swift:
             combined_arguments += ['--config=swift_profile']
+        if self.additional_args:
+            combined_arguments += self.additional_args
 
         print('TelegramBuild: running')
         print(subprocess.list2cmdline(combined_arguments))
@@ -357,6 +364,8 @@ class BazelCommandLine:
             ]
 
         combined_arguments += self.configuration_args
+        if self.additional_args:
+            combined_arguments += self.additional_args
 
         print('TelegramBuild: running')
         print(subprocess.list2cmdline(combined_arguments))
@@ -388,6 +397,8 @@ class BazelCommandLine:
 
         # Add user-provided query arguments
         combined_arguments += query_args
+        if self.additional_args:
+            combined_arguments += self.additional_args
 
         print('TelegramBuild: running')
         print(subprocess.list2cmdline(combined_arguments))
@@ -399,7 +410,8 @@ def clean(bazel, arguments):
         bazel=bazel,
         override_bazel_version=arguments.overrideBazelVersion,
         override_xcode_version=arguments.overrideXcodeVersion,
-        bazel_user_root=arguments.bazelUserRoot
+        bazel_user_root=arguments.bazelUserRoot,
+        bazel_startup_args=arguments.bazelStartupArguments
     )
 
     bazel_command_line.invoke_clean()
@@ -507,8 +519,12 @@ def generate_project(bazel, arguments):
         bazel=bazel,
         override_bazel_version=arguments.overrideBazelVersion,
         override_xcode_version=arguments.overrideXcodeVersion,
-        bazel_user_root=arguments.bazelUserRoot
+        bazel_user_root=arguments.bazelUserRoot,
+        bazel_startup_args=arguments.bazelStartupArguments
     )
+
+    if arguments.bazelArguments:
+        bazel_command_line.add_additional_args(shlex.split(arguments.bazelArguments))
 
     if arguments.cacheDir is not None:
         bazel_command_line.add_cache_dir(arguments.cacheDir)
@@ -615,8 +631,12 @@ def build(bazel, arguments):
         bazel=bazel,
         override_bazel_version=arguments.overrideBazelVersion,
         override_xcode_version=arguments.overrideXcodeVersion,
-        bazel_user_root=arguments.bazelUserRoot
+        bazel_user_root=arguments.bazelUserRoot,
+        bazel_startup_args=arguments.bazelStartupArguments
     )
+
+    if arguments.bazelArguments:
+        bazel_command_line.add_additional_args(shlex.split(arguments.bazelArguments))
 
     if arguments.lock:
         bazel_command_line.set_lock(True)
@@ -706,8 +726,12 @@ def test(bazel, arguments):
         bazel=bazel,
         override_bazel_version=arguments.overrideBazelVersion,
         override_xcode_version=arguments.overrideXcodeVersion,
-        bazel_user_root=arguments.bazelUserRoot
+        bazel_user_root=arguments.bazelUserRoot,
+        bazel_startup_args=arguments.bazelStartupArguments
     )
+
+    if arguments.bazelArguments:
+        bazel_command_line.add_additional_args(shlex.split(arguments.bazelArguments))
 
     if arguments.cacheDir is not None:
         bazel_command_line.add_cache_dir(arguments.cacheDir)
@@ -732,8 +756,12 @@ def query(bazel, arguments):
         bazel=bazel,
         override_bazel_version=arguments.overrideBazelVersion,
         override_xcode_version=arguments.overrideXcodeVersion,
-        bazel_user_root=arguments.bazelUserRoot
+        bazel_user_root=arguments.bazelUserRoot,
+        bazel_startup_args=arguments.bazelStartupArguments
     )
+
+    if arguments.bazelArguments:
+        bazel_command_line.add_additional_args(shlex.split(arguments.bazelArguments))
 
     if arguments.cacheDir is not None:
         bazel_command_line.add_cache_dir(arguments.cacheDir)
@@ -924,6 +952,13 @@ if __name__ == '__main__':
         '--bazelArguments',
         required=False,
         help='Add additional arguments to all bazel invocations.',
+        metavar='arguments'
+    )
+
+    parser.add_argument(
+        '--bazelStartupArguments',
+        required=False,
+        help='Add additional startup arguments to all bazel invocations.',
         metavar='arguments'
     )
 
