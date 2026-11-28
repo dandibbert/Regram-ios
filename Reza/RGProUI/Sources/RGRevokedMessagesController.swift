@@ -99,6 +99,8 @@ private struct RGRevokedMessagesView: View {
                             Text("Revoked.Unavailable".i18n(lang)).font(.caption).rgSecondaryText()
                         }
                     }.padding(.vertical, 5)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
             }
             if history.peer != nil {

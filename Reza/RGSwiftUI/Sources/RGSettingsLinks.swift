@@ -21,6 +21,7 @@ private struct RGSettingLinkModifier: ViewModifier {
         let row = content
             .id(item)
             .accessibilityIdentifier("reza.setting." + page + "." + item)
+            .contentShape(Rectangle())
             .contextMenu {
                 if let destination = RGSettingsDestination(page: page, item: item) {
                     Button("Settings.Link.Copy".i18n(language)) {

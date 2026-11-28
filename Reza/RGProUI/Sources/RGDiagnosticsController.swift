@@ -29,23 +29,27 @@ private struct RGDiagnosticsView: View {
                 Text((RGSimpleSettings.DownloadSpeedBoostValues(rawValue: RGSimpleSettings.shared.downloadSpeedBoost) == .enabled ? "Diagnostics.Boost.On" : "Diagnostics.Boost.Off").i18n(lang))
             }.rgSettingsLink("transfer")
             RGSettingsSection(header: Text("Diagnostics.Filter".i18n(lang)), footer: Text("Diagnostics.Filter.Notice".i18n(lang))) {
-                HStack {
-                    Button((testing ? "Common.Cancel" : "Diagnostics.Filter.Run").i18n(lang)) {
-                        if testing { benchmark.cancel(); testing = false; return }
-                        let token = benchmark.begin()
-                        let rules = RGSimpleSettings.shared.messageFilterRules
-                        let session = benchmark
-                        testing = true
-                        benchmarkQueue.async {
-                            let result = RGFilterBenchmark.measure(rules: rules, shouldContinue: { session.isActive(token) })
-                            DispatchQueue.main.async {
-                                guard session.finish(token) else { return }
-                                timing = result?.averageMilliseconds; testing = false
-                            }
+                Button {
+                    if testing { benchmark.cancel(); testing = false; return }
+                    let token = benchmark.begin()
+                    let rules = RGSimpleSettings.shared.messageFilterRules
+                    let session = benchmark
+                    testing = true
+                    benchmarkQueue.async {
+                        let result = RGFilterBenchmark.measure(rules: rules, shouldContinue: { session.isActive(token) })
+                        DispatchQueue.main.async {
+                            guard session.finish(token) else { return }
+                            timing = result?.averageMilliseconds; testing = false
                         }
                     }
-                    Spacer()
-                    ProgressView().opacity(testing ? 1 : 0).accessibilityHidden(!testing)
+                } label: {
+                    HStack {
+                        Text((testing ? "Common.Cancel" : "Diagnostics.Filter.Run").i18n(lang))
+                        Spacer()
+                        ProgressView().opacity(testing ? 1 : 0).accessibilityHidden(!testing)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
                 HStack {
                     Text("Diagnostics.Filter.Average".i18n(lang))

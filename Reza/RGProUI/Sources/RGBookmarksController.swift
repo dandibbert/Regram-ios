@@ -97,6 +97,8 @@ private struct RGBookmarkEditorView: View {
                         else if selectedTags.count < RGMessageBookmarks.maximumTags { selectedTags.append(tag) }
                     } label: {
                         HStack { Text(tag); Spacer(); if selectedTags.contains(where: { $0.caseInsensitiveCompare(tag) == .orderedSame }) { Image(systemName: "checkmark") } }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
                 }
                 TextField("Bookmarks.NewTag".i18n(lang), text: $newTag).disableAutocorrection(true)

@@ -275,6 +275,8 @@ private struct CinemaMobileTopHeader: View {
                             Image(systemName: "xmark.circle.fill")
                                 .font(.system(size: 15))
                                 .foregroundColor(palette.tertiaryText)
+                                .frame(width: 28, height: 28)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
@@ -519,6 +521,8 @@ private struct CinemaLibraryScrollContent: View {
                             .font(.system(size: 11, weight: .semibold))
                     }
                     .foregroundColor(palette.accent)
+                    .padding(.vertical, 4)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
@@ -817,6 +821,7 @@ private struct CinemaWatchHistoryCard: View {
                     .lineLimit(1)
             }
             .frame(width: 220)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .contextMenu {
@@ -955,6 +960,7 @@ private struct CinemaSeriesCard: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .contextMenu {
@@ -1943,6 +1949,7 @@ private struct CinemaHistorySheetView: View {
                                     .font(.system(size: 16))
                                     .foregroundColor(palette.secondaryText)
                                     .frame(width: 34, height: 34)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                         }
@@ -2006,6 +2013,7 @@ private struct CinemaHistorySheetView: View {
                                     .font(.system(size: 12))
                                     .foregroundColor(palette.tertiaryText)
                                     .frame(width: 28, height: 28)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                         }
@@ -2129,6 +2137,8 @@ private struct CinemaSettingsSheetView: View {
                                         .foregroundColor(palette.accent)
                                 }
                                 .padding(.vertical, 4)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
 
@@ -2146,6 +2156,8 @@ private struct CinemaSettingsSheetView: View {
                                         .foregroundColor(palette.secondaryText)
                                 }
                                 .padding(.vertical, 4)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                         }
@@ -2163,6 +2175,8 @@ private struct CinemaSettingsSheetView: View {
                                     Spacer()
                                 }
                                 .padding(.vertical, 4)
+                                .frame(maxWidth: .infinity)
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                         }

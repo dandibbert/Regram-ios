@@ -97,15 +97,28 @@ private struct RGHistoryPhotoView: View {
                     Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 280)
                         .blur(radius: hidden ? 15 : 0)
                         .overlay { if hidden { Text("EditHistory.RevealPhoto".i18n(lang)).padding(10).background(.regularMaterial).cornerRadius(8) } }
+                        .contentShape(Rectangle())
                 }.buttonStyle(.plain)
                 .accessibilityLabel((hidden ? "EditHistory.RevealPhoto" : "EditHistory.ViewPhoto").i18n(lang))
                 if model.loading { ProgressView("EditHistory.LoadingPhoto".i18n(lang)) }
-                else if model.needsOriginal { Button("EditHistory.LoadOriginal".i18n(lang)) { model.load(original: true) } }
+                else if model.needsOriginal {
+                    Button { model.load(original: true) } label: {
+                        Text("EditHistory.LoadOriginal".i18n(lang))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 4)
+                            .contentShape(Rectangle())
+                    }.buttonStyle(BorderlessButtonStyle())
+                }
                 if model.failed { Text("EditHistory.PhotoUnavailable".i18n(lang)).font(.footnote).foregroundColor(colors.secondary) }
             } else if model.loading { ProgressView("EditHistory.LoadingPhoto".i18n(lang)) }
             else {
                 if model.failed { Text("EditHistory.PhotoUnavailable".i18n(lang)).font(.footnote).foregroundColor(colors.secondary) }
-                Button("EditHistory.LoadPhoto".i18n(lang)) { model.load() }
+                Button { model.load() } label: {
+                    Text("EditHistory.LoadPhoto".i18n(lang))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 4)
+                        .contentShape(Rectangle())
+                }.buttonStyle(BorderlessButtonStyle())
             }
         }
         .onAppear { if version.isCurrent { model.load() } }

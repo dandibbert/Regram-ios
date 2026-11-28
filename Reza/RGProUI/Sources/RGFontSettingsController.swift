@@ -124,8 +124,9 @@ public struct RGFontSettingsView: SwiftUI.View {
                             .accessibilityHidden(true)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
-            }.buttonStyle(.plain).disabled(self.store.downloading != nil || self.importing)
+            }.disabled(self.store.downloading != nil || self.importing)
                 .contextMenu {
                     Button("Fonts.Rename".i18n(self.lang)) {
                         self.renameFont(option) { title in
@@ -181,9 +182,9 @@ public struct RGFontSettingsView: SwiftUI.View {
                         .accessibilityHidden(true)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .disabled(self.store.downloading != nil)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -257,6 +258,8 @@ public struct RGFontSettingsView: SwiftUI.View {
                         Button { self.filter = "" } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .foregroundColor(self.secondaryColor)
+                                .frame(minWidth: 28, minHeight: 28)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
@@ -327,8 +330,9 @@ public struct RGFontSettingsView: SwiftUI.View {
                                 .foregroundColor(self.secondaryColor)
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .disabled(self.importing || self.store.downloading != nil)
                 .rgSettingsLink("import")
             }
@@ -358,17 +362,19 @@ public struct RGFontSettingsView: SwiftUI.View {
                         } catch { self.showError("Fonts.Management.Error") }
                     }
                 }
-                .foregroundColor(self.destructiveColor)
                 .disabled(self.store.downloading != nil || self.importing)
             }
 
             RGSettingsSection {
-                Button("Fonts.Reset".i18n(self.lang)) {
+                Button(role: .destructive) {
                     self.store.cancel(); self.family = .system; self.chineseFamily = .system
                     self.importedLatin = ""; self.importedChinese = ""; self.messages = true; self.interface = true
+                } label: {
+                    Text("Fonts.Reset".i18n(self.lang))
+                        .foregroundColor(self.destructiveColor)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .contentShape(Rectangle())
                 }
-                .foregroundColor(self.destructiveColor)
-                .frame(maxWidth: .infinity, alignment: .center)
                 .accessibilityIdentifier("reza.font.reset")
             }
         }

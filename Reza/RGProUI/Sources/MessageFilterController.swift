@@ -119,6 +119,7 @@ struct MessageFilterKeywordInputView: View {
                     .foregroundColor(canAdd ? colors.accent : colors.secondary)
                     .imageScale(.large)
                     .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .disabled(!canAdd)
             .buttonStyle(PlainButtonStyle())
@@ -207,6 +208,7 @@ struct MessageFilterView: View {
                 RGSettingsSection(header: Text("AdSamples.AutomaticSection".i18n(lang)), footer: Text("AdSamples.EntryNotice".i18n(lang))) {
                     Button(action: openAdSamples) {
                         HStack { Text("AdSamples.Title".i18n(lang)); Spacer(); Image(systemName: "chevron.right").rgSecondaryText() }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
                     }
                 }
@@ -237,6 +239,8 @@ struct MessageFilterView: View {
                                     .font(.caption)
                                     .rgSecondaryText()
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
                         .contextMenu {
                             Button(rule.isEnabled ? "MessageFilter.Rule.Disable".i18n(lang) : "MessageFilter.Rule.Enable".i18n(lang)) { toggleEnabled(of: rule) }

@@ -170,11 +170,8 @@ public struct RGSwiftUIView<Content: View>: View {
             .environment(\.lang, languageModel.value)
             .environment(\.rgPresentationTheme, themeModel.value)
             .environment(\.rgSettingsColors, RGSettingsSemanticColors(theme: themeModel.value))
-            .foregroundColor(RGSettingsSemanticColors(theme: themeModel.value).primary)
             .preferredColorScheme(themeModel.value.map { $0.overallDarkAppearance ? .dark : .light })
             .accentColor(RGSettingsSemanticColors(theme: themeModel.value).accent)
-            // MARK: Regram — list actions use the surrounding row, not iOS's filled button capsule.
-            .buttonStyle(RGListActionButtonStyle(theme: themeModel.value))
             .menuStyle(.borderlessButton)
             .modifier(RGSettingsListSurface(theme: themeModel.value))
             .font(RGTypography.font(configuration: RGSimpleSettings.shared.fontConfiguration, area: .interface, size: UIFont.preferredFont(forTextStyle: .body).pointSize).map { SwiftUI.Font($0) })
@@ -616,20 +613,6 @@ public extension View {
     }
 }
 
-// MARK: Regram — theme-aware hosted settings keep native list rows and action roles.
-@available(iOS 13.0, *)
-private struct RGListActionButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var enabled
-    let theme: PresentationTheme?
-    private func actionColor(_ configuration: Configuration) -> UIColor {
-        if #available(iOS 15.0, *), configuration.role == .destructive { return theme?.list.itemDestructiveColor ?? .systemRed }
-        return theme?.list.itemAccentColor ?? .systemBlue
-    }
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.foregroundColor(Color(uiColor: actionColor(configuration))).opacity(!enabled ? 0.4 : configuration.isPressed ? 0.6 : 1)
-    }
-}
-
 /// Applies Telegram's grouped-list surface to a SwiftUI Form/List.
 ///
 /// This modifier intentionally uses only the view subtree. It does not touch
@@ -652,7 +635,6 @@ public struct RGSettingsListSurface: ViewModifier {
             .listStyle(InsetGroupedListStyle())
             .environment(\.rgPresentationTheme, resolvedTheme)
             .environment(\.rgSettingsColors, colors)
-            .foregroundColor(colors.primary)
             .environment(\.defaultMinListRowHeight, 44.0)
             .modifier(RGSettingsTintModifier(color: colors.accent))
             .toggleStyle(SwitchToggleStyle(tint: colors.switchOn))
