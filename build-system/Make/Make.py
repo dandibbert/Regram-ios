@@ -624,7 +624,7 @@ def resolve_watch_provisioning_profile(arguments, base_path):
 
 
 def build(bazel, arguments):
-    if PostboxImportCheck.run(os.getcwd()) != 0:
+    if not arguments.skipPostboxImportCheck and PostboxImportCheck.run(os.getcwd()) != 0:
         sys.exit(1)
 
     bazel_command_line = BazelCommandLine(
@@ -719,7 +719,7 @@ def build(bazel, arguments):
 
 
 def test(bazel, arguments):
-    if PostboxImportCheck.run(os.getcwd()) != 0:
+    if not arguments.skipPostboxImportCheck and PostboxImportCheck.run(os.getcwd()) != 0:
         sys.exit(1)
 
     bazel_command_line = BazelCommandLine(
@@ -960,6 +960,13 @@ if __name__ == '__main__':
         required=False,
         help='Add additional startup arguments to all bazel invocations.',
         metavar='arguments'
+    )
+
+    parser.add_argument(
+        '--skipPostboxImportCheck',
+        action='store_true',
+        default=False,
+        help='Skip the pre-build Postbox import allowlist check.'
     )
 
     cacheTypeGroup = parser.add_mutually_exclusive_group()
