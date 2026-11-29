@@ -20,30 +20,113 @@ private struct RGMessageSummaryView: View {
     let count: Int
     let configure: () -> Void
     @State private var busy = false
+    @State private var stage: RGSummaryStage?
+    @State private var chunkMaxBytes = RGSimpleSettings.shared.summaryChunkMaxBytes
     @State private var result = ""
     @State private var errorText = ""
     @State private var request = MetaDisposable()
+
+    private var totalBytes: Int { text.utf8.count }
+    private var totalKB: Int { max(1, (totalBytes + 999) / 1000) }
+    private var plannedChunkCount: Int {
+        guard !text.isEmpty, totalBytes <= rgSummaryMaxTotalBytes else { return 0 }
+        return rgSummarySplitChunks(text, maxChunkBytes: chunkMaxBytes).count
+    }
+
+    private var progressText: String {
+        switch stage {
+        case .none, .some(.single):
+            return "Summary.ProgressSingle".i18n(lang)
+        case let .some(.chunk(index, total)):
+            return "Summary.ProgressChunk".i18n(lang, args: Int32(clamping: index), Int32(clamping: total))
+        case let .some(.merge(_, batchIndex, batchTotal)):
+            if batchTotal <= 1 {
+                return "Summary.ProgressMerge".i18n(lang)
+            }
+            return "Summary.ProgressMergeBatch".i18n(lang, args: Int32(clamping: batchIndex), Int32(clamping: batchTotal))
+        }
+    }
+
+    private var progressFraction: Double? {
+        switch stage {
+        case .none, .some(.single):
+            return nil
+        case let .some(.chunk(index, total)):
+            guard total > 1 else { return nil }
+            let raw = Double(max(0, index - 1)) / Double(total + 1)
+            return min(0.95, max(0.05, raw))
+        case let .some(.merge(_, batchIndex, batchTotal)):
+            if batchTotal <= 1 {
+                return 0.92
+            }
+            let raw = 0.75 + 0.2 * Double(max(0, batchIndex - 1)) / Double(max(1, batchTotal))
+            return min(0.95, max(0.75, raw))
+        }
+    }
+
     var body: some View {
         RGSettingsList {
             RGSettingsSection(footer: Text("Summary.UploadNotice".i18n(lang))) {
                 Text("Summary.Selected".i18n(lang) + " \(count)")
+                if totalBytes > 0 && totalBytes <= rgSummaryMaxTotalBytes {
+                    if plannedChunkCount > 1 {
+                        Text("Summary.BatchPlanChunked".i18n(lang, args: Int32(clamping: totalKB), Int32(clamping: plannedChunkCount)))
+                            .foregroundColor(colors.secondary)
+                    } else {
+                        Text("Summary.BatchPlanSingle".i18n(lang, args: Int32(clamping: totalKB)))
+                            .foregroundColor(colors.secondary)
+                    }
+                }
                 Text(text).lineLimit(12).foregroundColor(colors.secondary)
                 Button("Summary.Configure".i18n(lang), action: configure)
-                Button("Summary.Start".i18n(lang), action: start).disabled(busy || text.isEmpty || text.utf8.count > 64000)
-                if text.utf8.count > 64000 { Text("Summary.TooLarge".i18n(lang)).foregroundColor(colors.secondary) }
+                Button("Summary.Start".i18n(lang), action: start).disabled(busy || text.isEmpty || totalBytes > rgSummaryMaxTotalBytes)
+                if totalBytes > rgSummaryMaxTotalBytes { Text("Summary.TooLarge".i18n(lang)).foregroundColor(colors.secondary) }
             }
-            if busy { RGSettingsSection { ProgressView(); Button("Common.Cancel".i18n(lang)) { request.set(nil); busy = false } } }
+            if busy {
+                RGSettingsSection {
+                    if let fraction = progressFraction {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(progressText).foregroundColor(colors.secondary)
+                            ProgressView(value: fraction)
+                        }
+                    } else {
+                        ProgressView(progressText)
+                    }
+                    Button("Common.Cancel".i18n(lang)) {
+                        request.set(nil)
+                        busy = false
+                        stage = nil
+                    }
+                }
+            }
             if !errorText.isEmpty { Text(errorText).foregroundColor(colors.destructive) }
             if !result.isEmpty { RGSettingsSection(header: Text("Summary.Result".i18n(lang))) { Text(result).textSelection(.enabled); RGCopyButton("Summary.Copy", value: { result }) } }
-        }.onDisappear { request.set(nil); busy = false }
+        }
+        .onAppear { chunkMaxBytes = RGSimpleSettings.shared.summaryChunkMaxBytes }
+        .onDisappear { request.set(nil); busy = false; stage = nil }
     }
     private func start() {
         guard RGSimpleSettings.shared.messageSummaryEnabled else { return }
         let settings = RGSimpleSettings.shared
+        chunkMaxBytes = settings.summaryChunkMaxBytes
         let configuration = RGLLMTranslationConfiguration(format: RGLLMAPIFormat(rawValue: settings.summaryLLMAPIFormat) ?? .openai, baseURL: settings.summaryLLMBaseURL, endpoint: settings.summaryLLMEndpoint, apiKey: settings.summaryLLMAPIKey, model: settings.summaryLLMModel, prompt: settings.summaryLLMPrompt, temperature: Double(settings.summaryLLMTemperatureTenthsValue) / 10)
         guard !configuration.model.isEmpty else { configure(); return }
         errorText = ""; busy = true
-        request.set((llmSummarize(text, language: lang, configuration: configuration) |> deliverOnMainQueue).start(next: { value in result = value; busy = false }, error: { error in errorText = error.message; busy = false }))
+        stage = plannedChunkCount > 1 ? .chunk(index: 1, total: plannedChunkCount) : .single
+        request.set((llmSummarizeWithProgress(text, language: lang, configuration: configuration, maxChunkBytes: chunkMaxBytes, maxTotalBytes: rgSummaryMaxTotalBytes) |> deliverOnMainQueue).start(next: { event in
+            switch event {
+            case let .progress(nextStage):
+                stage = nextStage
+            case let .completed(value):
+                result = value
+                busy = false
+                stage = nil
+            }
+        }, error: { error in
+            errorText = error.message
+            busy = false
+            stage = nil
+        }))
     }
 }
 

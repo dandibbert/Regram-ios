@@ -919,7 +919,7 @@
 "Summary.Selected" = "所选文字消息数：";
 "Summary.Configure" = "配置总结接口";
 "Summary.Start" = "发送并总结";
-"Summary.TooLarge" = "所选文字超过 64 KB，请减少选择的消息。";
+"Summary.TooLarge" = "所选文字超过 2 MB，请减少选择的消息。";
 "Summary.Result" = "总结结果";
 "Summary.Copy" = "复制总结";
 "MessageScreenshot.Action" = "消息截图";
@@ -958,7 +958,16 @@
 "Summary.RangeInvalid" = "开始时间必须早于结束时间。";
 "Summary.RangeFailed" = "消息获取未完成，请检查连接后重试。";
 "Summary.RangeEmpty" = "该时段没有可用文字，或暂时无法获取消息。";
-"Summary.RangeTooLarge" = "该时段文字超过请求上限，请缩小时段后重新获取。不会自动截断后上传。";
+"Summary.RangeTooLarge" = "该时段文字超过上限（2 MB 或 5000 条消息），请缩小时段后重新获取。不会自动截断后上传。";
+"Summary.ChunkLimit" = "单批大小上限";
+"Summary.ChunkLimitNotice" = "超过单批上限时，将按消息边界自动拆分为多批依次总结，最后合并成一份总摘要（总计最高支持 2 MB）。调大单批上限可减少请求次数，但需要更大的模型上下文。";
+"Summary.BatchPlanSingle" = "文本大小：约 %d KB（单次请求）";
+"Summary.BatchPlanChunked" = "文本大小：约 %d KB（将自动分 %d 批分段总结并合并）";
+"Summary.LoadingRangeProgress" = "正在分页获取消息… 第 %d 页 · %d 条（约 %d KB）";
+"Summary.ProgressSingle" = "正在生成总结…";
+"Summary.ProgressChunk" = "正在分段总结（第 %d / %d 批）…";
+"Summary.ProgressMerge" = "正在合并各段总结…";
+"Summary.ProgressMergeBatch" = "正在合并总结（第 %d / %d 批）…";
 "DNSDiagnostics.Title" = "DNS 与 IP 解析测试";
 "DNSDiagnostics.Host" = "测试域名或 IP";
 "DNSDiagnostics.Start" = "开始解析测试";

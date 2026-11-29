@@ -12,9 +12,15 @@ import RGSimpleSettings
 import RGStrings
 
 private final class RGSummaryRangeLoader: ObservableObject {
+    static let maxBytes = 2_000_000
+    static let maxMessages = 5000
+    static let maxPages = 100
     @Published var loading = false
     @Published var messages: [Message] = []
     @Published var errorKey: String?
+    @Published var loadedCount = 0
+    @Published var loadedPages = 0
+    @Published var loadedBytes = 0
     private let context: AccountContext
     private let peerId: PeerId
     private let threadId: Int64?
@@ -22,7 +28,7 @@ private final class RGSummaryRangeLoader: ObservableObject {
     private var generation = UUID()
     init(context: AccountContext, peerId: PeerId, threadId: Int64?) { self.context = context; self.peerId = peerId; self.threadId = threadId }
     deinit { request.dispose() }
-    func cancel() { generation = UUID(); request.set(nil); loading = false }
+    func cancel() { generation = UUID(); request.set(nil); loading = false; loadedCount = 0; loadedPages = 0; loadedBytes = 0 }
     func load(from: Date, to: Date) {
         cancel(); messages = []; errorKey = nil
         guard RGSimpleSettings.shared.messageSummaryEnabled, from < to, to.timeIntervalSince1970 <= Double(Int32.max), from.timeIntervalSince1970 > 0 else { errorKey = "Summary.RangeInvalid"; return }
@@ -50,7 +56,10 @@ private final class RGSummaryRangeLoader: ObservableObject {
                     bytes += message.rgTextContent.utf8.count + 10
                     accumulated.append(message)
                 }
-                guard bytes <= 64000, accumulated.count <= 5000, pages <= 100 else { self.loading = false; self.errorKey = "Summary.RangeTooLarge"; return }
+                self.loadedPages = pages
+                self.loadedCount = accumulated.count
+                self.loadedBytes = bytes
+                guard bytes <= Self.maxBytes, accumulated.count <= Self.maxMessages, pages <= Self.maxPages else { self.loading = false; self.errorKey = "Summary.RangeTooLarge"; return }
                 let reachedLowerBound = pageNewCount > 0 && pageAllOlderThanLower
                 if result.completed || reachedLowerBound {
                     self.messages = accumulated.sorted { $0.index < $1.index }; self.loading = false
@@ -115,17 +124,27 @@ private struct RGSummaryRangeView: View {
                     let from = preset == "today" ? Calendar.current.startOfDay(for: now) : preset == "day" ? now.addingTimeInterval(-86400) : preset == "custom" ? start : now.addingTimeInterval(-3600)
                     loader.load(from: from, to: preset == "custom" ? end : now)
                 }
-                if loader.loading { ProgressView("Summary.LoadingRange".i18n(lang)) }
+                if loader.loading { ProgressView(loadingStatusText) }
                 if let key = loader.errorKey { Text(key.i18n(lang)).foregroundColor(colors.secondary) }
             }
             if !loader.messages.isEmpty {
                 RGSettingsSection {
-                    Text("Summary.Selected".i18n(lang) + " \(loader.messages.count)")
+                    let selectedSummary = loader.loadedBytes > 0
+                        ? "\(loader.messages.count) (\(max(1, (loader.loadedBytes + 999) / 1000)) KB)"
+                        : "\(loader.messages.count)"
+                    Text("Summary.Selected".i18n(lang) + " " + selectedSummary)
                     Button("Summary.ReviewRange".i18n(lang)) { open(loader.messages) }
                 }
             }
             if !selectedMessages.isEmpty { RGSettingsSection { Button("Summary.OnlySelected".i18n(lang)) { open(selectedMessages) } } }
         }.environment(\.locale, Locale(identifier: lang)).onDisappear { loader.cancel() }
+    }
+    private var loadingStatusText: String {
+        if loader.loadedPages > 0 {
+            let kb = max(1, (loader.loadedBytes + 999) / 1000)
+            return "Summary.LoadingRangeProgress".i18n(lang, args: Int32(clamping: loader.loadedPages), Int32(clamping: loader.loadedCount), Int32(clamping: kb))
+        }
+        return "Summary.LoadingRange".i18n(lang)
     }
     private func boundaryRow(_ key: String, date: Date, boundary: Boundary) -> some View {
         Button {

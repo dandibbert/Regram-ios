@@ -43,6 +43,8 @@ final class RGSimpleSettings {static let shared=RGSimpleSettings();var messageSu
   context.engine.messages.output=[(.init(messages:[two,one,Message(id:3,timestamp:150,text:"",protected:false),Message(id:4,timestamp:201,text:"outside"),Message(id:5,timestamp:120,text:"secret",containsSecretMedia:true)],completed:false),.init(cursor:1)),(.init(messages:[two,one,Message(id:6,timestamp:150,text:"protected",protected:true)],completed:true),.init(cursor:2))]
   load();wait{!loader!.loading};precondition(loader!.messages.map(\\.id)==[1,2] && loader!.errorKey==nil && context.engine.messages.calls==2)
   context.engine.messages.output=[(.init(messages:[Message(id:7,timestamp:110,text:String(repeating:"中",count:22000))],completed:true),.init(cursor:1))]
+  load();wait{!loader!.loading};precondition(loader!.messages.count == 1 && loader!.errorKey == nil && loader!.loadedPages == 1 && loader!.loadedCount == 1 && loader!.loadedBytes == 66010, "66 KB input above old 64 KB cap must now succeed cleanly")
+  context.engine.messages.output=[(.init(messages:[Message(id:70,timestamp:110,text:String(repeating:"中",count:700000))],completed:true),.init(cursor:1))]
   load();wait{!loader!.loading};precondition(loader!.messages.isEmpty && loader!.errorKey=="Summary.RangeTooLarge")
   for messages in [[],[one]] {
    context.engine.messages.output=[(.init(messages:messages,completed:true,rgRequestFailed:true),.init(cursor:1))]

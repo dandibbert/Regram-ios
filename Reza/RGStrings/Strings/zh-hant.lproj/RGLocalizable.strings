@@ -917,7 +917,7 @@
 "Summary.Selected" = "所選文字訊息數：";
 "Summary.Configure" = "設定摘要介面";
 "Summary.Start" = "傳送並摘要";
-"Summary.TooLarge" = "所選文字超過 64 KB，請減少選取訊息。";
+"Summary.TooLarge" = "所選文字超過 2 MB，請減少選取訊息。";
 "Summary.Result" = "摘要結果";
 "Summary.Copy" = "複製摘要";
 "MessageScreenshot.Action" = "訊息截圖";
@@ -956,7 +956,16 @@
 "Summary.RangeInvalid" = "開始時間須早於結束時間。";
 "Summary.RangeFailed" = "訊息取得未完成，請檢查連線後重試。";
 "Summary.RangeEmpty" = "此時段沒有可用文字，或暫時無法取得訊息。";
-"Summary.RangeTooLarge" = "此時段文字超過請求上限，請縮短時段後重試。不會自動截斷並傳送。";
+"Summary.RangeTooLarge" = "此時段文字超過上限（2 MB 或 5000 則訊息），請縮短時段後重試。不會自動截斷並傳送。";
+"Summary.ChunkLimit" = "單批大小上限";
+"Summary.ChunkLimitNotice" = "超過單批上限時，將依訊息邊界自動拆分為多批依序摘要，最後合併成一份總摘要（總計最高支援 2 MB）。調大單批上限可減少請求次數，但需要更大的模型上下文。";
+"Summary.BatchPlanSingle" = "文字大小：約 %d KB（單次請求）";
+"Summary.BatchPlanChunked" = "文字大小：約 %d KB（將自動分 %d 批分段摘要並合併）";
+"Summary.LoadingRangeProgress" = "正在分頁取得訊息… 第 %d 頁 · %d 則（約 %d KB）";
+"Summary.ProgressSingle" = "正在產生摘要…";
+"Summary.ProgressChunk" = "正在分段摘要（第 %d / %d 批）…";
+"Summary.ProgressMerge" = "正在合併各段摘要…";
+"Summary.ProgressMergeBatch" = "正在合併摘要（第 %d / %d 批）…";
 "DNSDiagnostics.Title" = "DNS 與 IP 解析測試";
 "DNSDiagnostics.Host" = "測試網域或 IP";
 "DNSDiagnostics.Start" = "開始解析測試";

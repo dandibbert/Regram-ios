@@ -22,6 +22,7 @@ private struct RGLLMSummarySettingsView: View {
     @State private var model = RGSimpleSettings.shared.summaryLLMModel
     @State private var prompt = RGSimpleSettings.shared.summaryLLMPrompt
     @State private var temperature = Double(RGSimpleSettings.shared.summaryLLMTemperatureTenthsValue) / 10.0
+    @State private var chunkMaxBytes = RGSimpleSettings.shared.summaryChunkMaxBytes
     @State private var models: [String] = []
     @State private var busy = false
     @State private var request = MetaDisposable()
@@ -39,6 +40,7 @@ private struct RGLLMSummarySettingsView: View {
             }
             connectionSection
             modelSection
+            chunkSection
             promptSection
         }
         .onDisappear { request.set(nil); busy = false }
@@ -93,6 +95,19 @@ private struct RGLLMSummarySettingsView: View {
             Button("LLMTranslation.FetchModels".i18n(lang)) { fetchModels() }.disabled(busy).rgSettingsLink("fetchModels")
             Button("LLMTranslation.TestModel".i18n(lang)) { testModel() }.disabled(busy || model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty).rgSettingsLink("testModel")
             if busy { ProgressView() }
+        }
+    }
+
+    private var chunkSection: some View {
+        RGSettingsSection(footer: Text("Summary.ChunkLimitNotice".i18n(lang))) {
+            Picker("Summary.ChunkLimit".i18n(lang), selection: $chunkMaxBytes) {
+                ForEach(RGSimpleSettings.supportedSummaryChunkByteLimits, id: \.self) { bytes in
+                    Text("\(bytes / 1000) KB").tag(bytes)
+                }
+            }
+            .pickerStyle(.menu)
+            .rgSettingsLink("chunkMaxBytes")
+            .onChange(of: chunkMaxBytes) { RGSimpleSettings.shared.summaryChunkMaxBytes = $0 }
         }
     }
 

@@ -22,6 +22,18 @@ public extension RGSimpleSettings {
     }
     var summaryLLMTemperatureTenths: Int32 { get { Int32(max(0, min(10, UserDefaults.standard.object(forKey: "summaryLLMTemperatureTenths") as? Int ?? 2))) } set { UserDefaults.standard.set(max(0, min(10, newValue)), forKey: "summaryLLMTemperatureTenths") } }
     var summaryLLMTemperatureTenthsValue: Int32 { max(0, min(10, summaryLLMTemperatureTenths)) }
+    static let defaultSummaryChunkMaxBytes = 160_000
+    static let supportedSummaryChunkByteLimits = [64_000, 160_000, 320_000, 512_000]
+    var summaryChunkMaxBytes: Int {
+        get {
+            let stored = UserDefaults.standard.integer(forKey: "summaryChunkMaxBytes")
+            return Self.supportedSummaryChunkByteLimits.contains(stored) ? stored : Self.defaultSummaryChunkMaxBytes
+        }
+        set {
+            let normalized = Self.supportedSummaryChunkByteLimits.contains(newValue) ? newValue : Self.defaultSummaryChunkMaxBytes
+            UserDefaults.standard.set(normalized, forKey: "summaryChunkMaxBytes")
+        }
+    }
     var summaryLLMAPIKey: String {
         var query = Self.summaryKeyQuery; query[kSecReturnData as String] = true; query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: AnyObject?
