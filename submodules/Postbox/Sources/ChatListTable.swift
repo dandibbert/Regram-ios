@@ -368,8 +368,15 @@ final class ChatListTable: Table {
     func dockUnreadChatListIndices(postbox: PostboxImpl, transaction: Transaction, filters: [ChatListFilterPredicate?], includeTags: PeerSummaryCounterTags, includePeer: (Peer) -> Bool) -> [[ChatListIndex]] {
         let globalSettings = postbox.getGlobalNotificationSettings(transaction: transaction)
         var groups = Set<PeerGroupId>([.root])
+        var needsAllGroups = false
         for filter in filters.compactMap({ $0 }) {
             groups.formUnion(filter.includeAdditionalPeerGroupIds)
+            if !filter.pinnedPeerIds.isEmpty || !filter.includePeerIds.isEmpty {
+                needsAllGroups = true
+            }
+        }
+        if needsAllGroups {
+            groups.formUnion(self.existingGroups())
         }
         let pins = filters.map { filter -> [PeerId: UInt16] in
             var result: [PeerId: UInt16] = [:]
@@ -384,9 +391,17 @@ final class ChatListTable: Table {
                 let (_, pinningIndex, messageIndex, type) = extractKey(key)
                 guard type == ChatListEntryType.message.rawValue else { return true }
                 let peerId = messageIndex.id.peerId
-                guard let peer = postbox.peerTable.get(peerId), includePeer(peer) else { return true }
+                guard !postbox.isChatHidden(peerId: peerId), let peer = postbox.peerTable.get(peerId), includePeer(peer) else { return true }
+                var displayAsRegularChat = false
+                if let cachedPeerData = postbox.cachedPeerDataTable.get(peerId), postbox.seedConfiguration.decodeDisplayPeerAsRegularChat(cachedPeerData) {
+                    displayAsRegularChat = true
+                }
+                let isThreadBased = postbox.seedConfiguration.peerSummaryIsThreadBased(peer, peer.associatedPeerId.flatMap(postbox.peerTable.get)).value
+                if !isThreadBased {
+                    displayAsRegularChat = true
+                }
                 let isUnread: Bool
-                if postbox.seedConfiguration.peerSummaryIsThreadBased(peer, peer.associatedPeerId.flatMap(postbox.peerTable.get)).value {
+                if isThreadBased && !displayAsRegularChat {
                     isUnread = (postbox.peerThreadsSummaryTable.get(peerId: peerId)?.effectiveUnreadCount ?? 0) > 0
                 } else {
                     isUnread = postbox.readStateTable.getCombinedState(peerId)?.isUnread == true
@@ -397,7 +412,7 @@ final class ChatListTable: Table {
                 let isContact = postbox.contactsTable.isContact(peerId: identity)
                 let tags = postbox.seedConfiguration.peerSummaryCounterTags(peer, isContact)
                 guard !tags.intersection(includeTags).isEmpty else { return true }
-                let notificationSettings = postbox.peerNotificationSettingsTable.getEffective(peer.notificationSettingsPeerId ?? identity)
+                let notificationSettings = postbox.peerNotificationSettingsTable.getEffective(peer.notificationSettingsPeerId ?? peerId)
                 guard !resolvedIsRemovedFromTotalUnreadCount(globalSettings: globalSettings, peer: peer, peerSettings: notificationSettings) else { return true }
 
                 for offset in filters.indices {

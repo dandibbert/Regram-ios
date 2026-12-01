@@ -4074,8 +4074,24 @@ public final class ChatListNode: ListViewImpl {
         let peerId = index.messageIndex.id.peerId
         let target = EngineChatList.Item.Index.chatList(index)
         let source = self.currentlyVisibleLatestChatListIndex() ?? .chatList(.absoluteLowerBound)
-        let location: ChatListNodeLocation = .scroll(index: target, sourceIndex: source, scrollPosition: .center(.top), animated: true, filter: self.chatListFilter)
-        self.setChatListLocation(location)
+        if let chatListView = (self.opaqueTransactionState as? ChatListOpaqueTransactionState)?.chatListView,
+           let arrayIndex = chatListView.filteredEntries.firstIndex(where: { entry in
+               if case let .PeerEntry(peerEntry) = entry {
+                   return peerEntry.peer.peerId == peerId
+               }
+               return false
+           }) {
+            let listIndex = chatListView.filteredEntries.count - 1 - arrayIndex
+            let directionHint: ListViewScrollToItemDirectionHint = source > target ? .Down : .Up
+            self.transaction(deleteIndices: [], insertIndicesAndItems: [], updateIndicesAndItems: [], options: [.Synchronous], scrollToItem: ListViewScrollToItem(index: listIndex, position: .center(.top), animated: true, curve: .Default(duration: nil), directionHint: directionHint), updateSizeAndInsets: nil, stationaryItemRange: nil, updateOpaqueState: nil, completion: { _ in })
+        } else {
+            var location: ChatListNodeLocation = .scroll(index: target, sourceIndex: source, scrollPosition: .center(.top), animated: true, filter: self.chatListFilter)
+            if self.currentLocation == location {
+                let fallbackSource: EngineChatList.Item.Index = source == .chatList(.absoluteLowerBound) ? .chatList(.absoluteUpperBound) : .chatList(.absoluteLowerBound)
+                location = .scroll(index: target, sourceIndex: fallbackSource, scrollPosition: .center(.top), animated: true, filter: self.chatListFilter)
+            }
+            self.setChatListLocation(location)
+        }
         self.dockUnreadHighlightGeneration &+= 1
         let generation = self.dockUnreadHighlightGeneration
         self.updateDockUnreadHighlight(peerId)

@@ -4391,8 +4391,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
 
         let container = self.chatListDisplayNode.mainContainerNode
         let current = container.currentItemNode.chatListFilter.map { ChatListFilterTabEntryId.filter($0.id) } ?? .all
-        let hideAll = RGSimpleSettings.shared.allChatsHidden
-        let available = container.availableFilters.filter { !hideAll || $0.id != .all }
+        let available = self.visibleDockUnreadFilters(in: container)
         guard !available.isEmpty else { return false }
         if self.dockUnreadLastFolder != current || self.dockUnreadOrigin.map({ origin in !available.contains(where: { $0.id == origin }) }) == true {
             self.dockUnreadOrigin = available.contains(where: { $0.id == current }) ? current : available[0].id
@@ -4424,7 +4423,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
         |> deliverOnMainQueue).start(next: { [weak self, weak container] lists in
             guard let self, let container, self.dockUnreadGeneration == generation else { return }
             let stillCurrent = container.currentItemNode.chatListFilter.map { ChatListFilterTabEntryId.filter($0.id) } ?? .all
-            guard self.canJumpToDockUnread(), self.viewIfLoaded?.window != nil, current == stillCurrent, container.availableFilters.filter({ !RGSimpleSettings.shared.allChatsHidden || $0.id != .all }) == available else {
+            guard self.canJumpToDockUnread(), self.viewIfLoaded?.window != nil, current == stillCurrent, self.visibleDockUnreadFilters(in: container) == available else {
                 self.resetDockUnreadNavigation()
                 return
             }
@@ -4474,6 +4473,13 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
             }
         }))
         return true
+    }
+
+    private func visibleDockUnreadFilters(in container: ChatListContainerNode) -> [ChatListContainerNodeFilter] {
+        let all = container.availableFilters
+        guard RGSimpleSettings.shared.allChatsHidden else { return all }
+        let filtered = all.filter { $0.id != .all }
+        return filtered.isEmpty ? all : filtered
     }
 
     private func canJumpToDockUnread() -> Bool {
