@@ -2370,8 +2370,14 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
         self.updateIsHighlighted(transition: (animated && !highlighted) ? .animated(duration: 0.3, curve: .easeInOut) : .immediate)
     }
     
+    // MARK: Regram — a dock jump highlights the row without selecting the chat.
+    private var isDockUnreadHighlighted: Bool {
+        guard let item = self.item, let peerId = item.interaction.dockUnreadHighlightedPeerId else { return false }
+        return item.content.chatLocation == .peer(id: peerId)
+    }
+
     var reallyHighlighted: Bool {
-        var reallyHighlighted = self.isHighlighted
+        var reallyHighlighted = self.isHighlighted || self.isDockUnreadHighlighted
         if let item = self.item {
             // The parent's own chat is open when the side list highlights no thread.
             if case let .peer(peerData) = item.content, peerData.isSideListAllThreadsItem, item.interaction.isSideListMode, item.interaction.highlightedChatLocation == nil {
@@ -2421,7 +2427,7 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
         defer {
             self.updateSideListSeparatorVisibility()
         }
-        let highlightProgress: CGFloat = self.item?.interaction.highlightedChatLocation?.progress ?? 1.0
+        let highlightProgress: CGFloat = self.isDockUnreadHighlighted ? 1.0 : (self.item?.interaction.highlightedChatLocation?.progress ?? 1.0)
         self.updateSeparatorAlpha(transition: transition)
         
         var allowsRevealHighlight = true

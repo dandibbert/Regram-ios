@@ -234,12 +234,15 @@ open class TabBarControllerImpl: ViewController, TabBarController {
                             if let controller = strongSelf.currentController {
                                 if longTap {
                                     controller.longTapWithTabBar?()
-                                } else {
+                                } else if controller.handleTabBarTap?(true) != true {
                                     controller.scrollToTopWithTabBar?()
                                 }
                             }
                         } else {
                             strongSelf.selectedIndex = index
+                            if !longTap, strongSelf.currentController === controller {
+                                _ = controller.handleTabBarTap?(false)
+                            }
                         }
                     }
                 }))

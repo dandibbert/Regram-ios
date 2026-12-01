@@ -358,6 +358,8 @@ public protocol CustomViewControllerNavigationDataSummary: AnyObject {
     
     public var scrollToTop: (() -> Void)?
     public var scrollToTopWithTabBar: (() -> Void)?
+    // MARK: Regram — an opt-in action for an actual bottom-bar tap, including first selection.
+    public var handleTabBarTap: ((Bool) -> Bool)?
     public var longTapWithTabBar: (() -> Void)?
     
     public var customPresentPreviewingController: ((ViewController, ASDisplayNode) -> ViewController?)?

@@ -533,6 +533,15 @@ public final class Transaction {
         }
     }
     
+    // MARK: Regram — resolve unread dock destinations from one local snapshot.
+    public func dockUnreadChatListIndices(filters: [ChatListFilterPredicate?], includeTags: PeerSummaryCounterTags, includePeer: (Peer) -> Bool) -> [[ChatListIndex]] {
+        assert(!self.disposed)
+        guard let postbox = self.postbox else {
+            return filters.map { _ in [] }
+        }
+        return postbox.chatListTable.dockUnreadChatListIndices(postbox: postbox, transaction: self, filters: filters, includeTags: includeTags, includePeer: includePeer)
+    }
+
     public func updatePeerChatListInclusion(_ id: PeerId, inclusion: PeerChatListInclusion) {
         assert(!self.disposed)
         self.postbox?.updatePeerChatListInclusion(id, inclusion: inclusion)

@@ -364,6 +364,63 @@ final class ChatListTable: Table {
         return result
     }
     
+    // MARK: Regram — match the filtered badge's unread state, notification settings and peer categories.
+    func dockUnreadChatListIndices(postbox: PostboxImpl, transaction: Transaction, filters: [ChatListFilterPredicate?], includeTags: PeerSummaryCounterTags, includePeer: (Peer) -> Bool) -> [[ChatListIndex]] {
+        let globalSettings = postbox.getGlobalNotificationSettings(transaction: transaction)
+        var groups = Set<PeerGroupId>([.root])
+        for filter in filters.compactMap({ $0 }) {
+            groups.formUnion(filter.includeAdditionalPeerGroupIds)
+        }
+        let pins = filters.map { filter -> [PeerId: UInt16] in
+            var result: [PeerId: UInt16] = [:]
+            for (index, peerId) in (filter?.pinnedPeerIds ?? []).enumerated() {
+                result[peerId] = UInt16(clamping: index)
+            }
+            return result
+        }
+        var results = filters.map { _ in [ChatListIndex]() }
+        for group in groups {
+            self.valueBox.range(self.table, start: self.upperBound(groupId: group), end: self.lowerBound(groupId: group), keys: { key in
+                let (_, pinningIndex, messageIndex, type) = extractKey(key)
+                guard type == ChatListEntryType.message.rawValue else { return true }
+                let peerId = messageIndex.id.peerId
+                guard let peer = postbox.peerTable.get(peerId), includePeer(peer) else { return true }
+                let isUnread: Bool
+                if postbox.seedConfiguration.peerSummaryIsThreadBased(peer, peer.associatedPeerId.flatMap(postbox.peerTable.get)).value {
+                    isUnread = (postbox.peerThreadsSummaryTable.get(peerId: peerId)?.effectiveUnreadCount ?? 0) > 0
+                } else {
+                    isUnread = postbox.readStateTable.getCombinedState(peerId)?.isUnread == true
+                }
+                guard isUnread else { return true }
+
+                let identity = peer.associatedPeerOverridesIdentity ? (peer.associatedPeerId ?? peerId) : peerId
+                let isContact = postbox.contactsTable.isContact(peerId: identity)
+                let tags = postbox.seedConfiguration.peerSummaryCounterTags(peer, isContact)
+                guard !tags.intersection(includeTags).isEmpty else { return true }
+                let notificationSettings = postbox.peerNotificationSettingsTable.getEffective(peer.notificationSettingsPeerId ?? identity)
+                guard !resolvedIsRemovedFromTotalUnreadCount(globalSettings: globalSettings, peer: peer, peerSettings: notificationSettings) else { return true }
+
+                for offset in filters.indices {
+                    if let filter = filters[offset] {
+                        // Explicitly included/pinned archived rows can appear in a visible custom folder.
+                        if let pin = pins[offset][peerId] {
+                            results[offset].append(ChatListIndex(pinningIndex: pin, messageIndex: messageIndex))
+                        } else {
+                            let summary = resolveChatListMessageTagSummaryResultCalculation(postbox: postbox, peerId: peerId, threadId: nil, calculation: filter.messageTagSummary)
+                            if filter.includes(peer: peer, groupId: group, isRemovedFromTotalUnreadCount: false, isUnread: true, isContact: isContact, messageTagSummaryResult: summary) {
+                                results[offset].append(ChatListIndex(pinningIndex: nil, messageIndex: messageIndex))
+                            }
+                        }
+                    } else if group == .root {
+                        results[offset].append(ChatListIndex(pinningIndex: pinningIndex, messageIndex: messageIndex))
+                    }
+                }
+                return true
+            }, limit: 0)
+        }
+        return results.map { $0.sorted(by: >) }
+    }
+
     private func topGroupMessageIndex(groupId: PeerGroupId) -> MessageIndex? {
         var result: MessageIndex?
         self.valueBox.range(self.table, start: self.upperBound(groupId: groupId), end: self.lowerBound(groupId: groupId), keys: { key in
