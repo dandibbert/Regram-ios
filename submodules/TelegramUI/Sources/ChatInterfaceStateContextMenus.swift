@@ -3160,11 +3160,11 @@ private func rgImportMessageFilterRules(context: AccountContext, message: Engine
     let _ = (context.engine.resources.data(resource: EngineMediaResource(file.resource))
     |> filter { $0.isComplete }
     |> take(1)
-    |> map(Optional.init)
+    |> map { $0 as EngineMediaResource.ResourceData? }
     |> timeout(30.0, queue: .concurrentDefaultQueue(), alternate: .single(nil))
     |> deliverOn(Queue.concurrentDefaultQueue())
     |> map { data -> [RGMessageFilterRule] in
-        guard let data, data.size <= maxImportSize, let contents = try? String(contentsOfFile: data.path, encoding: .utf8) else {
+        guard let data, data.availableSize <= maxImportSize, let contents = try? String(contentsOfFile: data.path, encoding: .utf8) else {
             return []
         }
         return RGMessageFilter.decode(contents)
