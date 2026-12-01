@@ -233,7 +233,7 @@ public func rgPresentLocalGiftPurchase(context: AccountContext, gift: StarGift, 
     let data = context.sharedContext.currentPresentationData.with { $0 }
     let language = data.strings.rgLanguageCode
     let localCurrency: RGLocalGiftCurrency = currency == .ton ? .ton : .stars
-    DispatchQueue.global(qos: .userInitiated).async {
+    DispatchQueue.global(qos: .userInitiated).async { [weak controller] in
         let result = rgBuyLocalGift(context: context, gift: gift, price: price, currency: localCurrency)
         let title: String
         let text: String
