@@ -56,6 +56,7 @@ class ViewController {
     var layouts = 0, doubleTaps = 0, contexts = 0, swipes = 0, scrolls = 0, previews = 0
     var tabBarItemDebugTapAction: (() -> Void)?
     var scrollToTopWithTabBar: (() -> Void)?
+    var handleTabBarTap: ((Bool) -> Bool)?
     var longTapWithTabBar: (() -> Void)?
     init(_ name: String) {
         self.name = name
@@ -204,6 +205,16 @@ final class Host {
     let beforeScroll = settings.scrolls
     node.itemSelected(1, false, []); pump()
     check(settings.scrolls == beforeScroll + 1, "Selecting the current tab still scrolls to top")
+    var handledTaps: [Bool] = []
+    chats.handleTabBarTap = { reselected in
+        handledTaps.append(reselected)
+        return reselected
+    }
+    let beforeChatsScroll = chats.scrolls
+    node.itemSelected(0, false, []); pump()
+    node.itemSelected(0, false, []); pump()
+    check(handledTaps == [false, true] && chats.scrolls == beforeChatsScroll, "Custom tab tap handler receives switch/reselect and suppresses default scroll-to-top when handled")
+    chats.handleTabBarTap = nil
     for _ in 0..<30 {
         host.replace(all); oldSettings.action(false); pump()
         check(host.currentController === settings, "Repeated enable keeps Settings identity")

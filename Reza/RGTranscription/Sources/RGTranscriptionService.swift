@@ -7,6 +7,7 @@ import RGSimpleSettings
 import RGStrings
 import SwiftSignalKit
 import TelegramCore
+import TelegramPresentationData
 
 public enum RGTranscriptionState: Equatable {
     case inProgress
