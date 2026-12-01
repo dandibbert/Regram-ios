@@ -84,7 +84,7 @@ final class RGChatListPreviewSubstitution {
             return updated
         }
         let cached = self.cache.modify { current in
-            var updated = current.filter { peerId, entry in
+            let updated = current.filter { peerId, entry in
                 entry.filterGeneration == filter.generation && (current.count <= 256 || visiblePeerIds.contains(peerId))
             }
             if updated.count != current.count {
