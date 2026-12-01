@@ -78,7 +78,9 @@ final class ChatListContainerItemNode: ASDisplayNode {
         self.listNode = ChatListNode(getNavigationController: { return controller?.navigationController as? NavigationController }, context: context, location: location, chatListFilter: filter, previewing: previewing, fillPreloadItems: controlsHistoryPreload, mode: chatListMode, theme: presentationData.theme, fontSize: presentationData.listsFontSize, strings: presentationData.strings, dateTimeFormat: presentationData.dateTimeFormat, nameSortOrder: presentationData.nameSortOrder, nameDisplayOrder: presentationData.nameDisplayOrder, animationCache: animationCache, animationRenderer: animationRenderer, disableAnimations: true, isInlineMode: isInlineMode, isSideList: isInlineMode && (controller?.isSideList ?? false), autoSetReady: autoSetReady, isMainTab: isMainTab)
         
         if let controller, case .chatList(groupId: .root) = controller.location {
-            self.listNode.scrollHeightTopInset = ChatListNavigationBar.searchScrollHeight + ChatListNavigationBar.storiesScrollHeight
+            // MARK: Regram
+            let searchHeight = RGSimpleSettings.shared.bottomBarSettings.topSearchVisible ? ChatListNavigationBar.searchScrollHeight : 0.0
+            self.listNode.scrollHeightTopInset = searchHeight + ChatListNavigationBar.storiesScrollHeight
         }
         if isInlineMode && (controller?.isSideList ?? false) {
             // The chat side list scrolls only as far as its rows reach: a short list does not pad itself out so its
@@ -479,12 +481,9 @@ final class ChatListContainerItemNode: ASDisplayNode {
         
         self.layoutAdditionalPanels(transition: transition)
         
-        let edgeEffectHeight: CGFloat = insets.bottom + 8.0
-        let edgeEffectFrame = CGRect(origin: CGPoint(x: 0.0, y: size.height - edgeEffectHeight), size: CGSize(width: size.width, height: edgeEffectHeight))
-        transition.updateFrame(view: self.edgeEffectView, frame: edgeEffectFrame)
-        self.edgeEffectView.update(content: self.presentationData.theme.list.plainBackgroundColor, alpha: 0.6, rect: edgeEffectFrame, edge: .bottom, edgeSize: min(edgeEffectFrame.height, 40.0), transition: ComponentTransition(transition))
-        // MARK: Regram — the full-width bottom gradient darkens the home-indicator area.
-        transition.updateAlpha(layer: self.edgeEffectView.layer, alpha: 0.0)
+        // MARK: Regram — the full-width bottom gradient darkens the home-indicator area; keep hidden without updating layers.
+        self.edgeEffectView.isHidden = true
+        self.edgeEffectView.alpha = 0.0
     }
     
     func updateScrollingOffset(navigationHeight: CGFloat, offset: CGFloat, transition: ContainedViewLayoutTransition) {

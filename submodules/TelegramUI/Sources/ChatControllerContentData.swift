@@ -2216,10 +2216,7 @@ extension ChatControllerImpl {
                         strongSelf.onUpdated?(previousState)
                     })
                     
-                    var baseLanguageCode = self.presentationData.strings.baseLanguageCode
-                    if baseLanguageCode.contains("-") {
-                        baseLanguageCode = baseLanguageCode.components(separatedBy: "-").first ?? baseLanguageCode
-                    }
+                    let baseLanguageCode = translationInterfaceLanguage(strings: self.presentationData.strings) // MARK: Regram
                     let isPremium = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
                     |> map { peer -> Bool in
                         return peer?.isPremium ?? false
@@ -2279,7 +2276,8 @@ extension ChatControllerImpl {
                                 return nil
                             }
                         }
-                        |> distinctUntilChanged
+                        |> filter { $0 != nil }
+                        |> take(1)
                         |> deliverOnMainQueue).startStrict(next: { [weak self] translationState in
                         if let strongSelf = self, let translationState = translationState, strongSelf.state.predictedChatLanguage == nil {
                             let previousState = strongSelf.state
