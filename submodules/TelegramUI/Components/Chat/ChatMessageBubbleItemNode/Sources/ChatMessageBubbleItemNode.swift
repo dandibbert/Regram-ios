@@ -4389,6 +4389,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                 mediaInfoSizeAndApply: mediaInfoSizeApply,
                 needsSummarizeButton: needsSummarizeButton,
                 needsShareButton: needsShareButton,
+                rgLocalNeedsQuickTranslateButton: rgLocalNeedsQuickTranslateButton,
                 shareButtonOffset: shareButtonOffset,
                 avatarOffset: avatarOffset,
                 hidesHeaders: hidesHeaders,
@@ -4471,6 +4472,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         mediaInfoSizeAndApply: (CGSize, (Bool) -> ChatMessageStarsMediaInfoNode?),
         needsSummarizeButton: Bool,
         needsShareButton: Bool,
+        rgLocalNeedsQuickTranslateButton: Bool,
         shareButtonOffset: CGPoint?,
         avatarOffset: CGFloat?,
         hidesHeaders: Bool,
@@ -6864,7 +6866,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         if let nameButtonNode = self.nameButtonNode, nameButtonNode.view.convert(nameButtonNode.bounds, to: self.view).contains(location) {
             return nil
         }
-        if let nameNavigateButton = self.nameNavigateButton, nameNavigateButton.view.convert(nameNavigateButton.bounds, to: self.view).contains(location) {
+        if let nameNavigateButton = self.nameNavigateButton, nameNavigateButton.convert(nameNavigateButton.bounds, to: self.view).contains(location) {
             return nil
         }
         if let rankButtonNode = self.rankButtonNode, rankButtonNode.view.convert(rankButtonNode.bounds, to: self.view).contains(location) {
