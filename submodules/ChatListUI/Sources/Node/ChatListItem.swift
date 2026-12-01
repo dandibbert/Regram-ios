@@ -3534,7 +3534,7 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                     for peer in peers {
                         if let chatMainPeer = peer.peer.chatMainPeer {
                             // MARK: Regram — reflect custom group/channel remarks in Archive preview titles.
-                            let peerTitle = RGGroupRemarks.shared.remark(accountId: item.context.account.peerId.toInt64(), peerId: chatMainPeer.id.toInt64()) ?? chatMainPeer.compactDisplayTitle
+                            let peerTitle = RGGroupRemarks.shared.name(accountId: item.context.account.peerId.toInt64(), peerId: chatMainPeer.id.toInt64()) ?? chatMainPeer.compactDisplayTitle
                             if !peerTitle.isEmpty {
                                 if isFirst {
                                     isFirst = false

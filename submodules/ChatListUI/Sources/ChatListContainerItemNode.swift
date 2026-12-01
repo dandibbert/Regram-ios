@@ -14,6 +14,7 @@ import ActionPanelComponent
 import ChatFolderLinkPreviewScreen
 import EdgeEffect
 import ComponentDisplayAdapters
+import RGSimpleSettings
 
 final class ChatListContainerItemNode: ASDisplayNode {
     private final class TopPanelItem {

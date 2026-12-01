@@ -2527,13 +2527,17 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
 
         // MARK: Regram — observe folder tab layout prefs once on load instead of forcing relayout on every viewDidAppear.
         if self.rgFeatureLayoutSettingsDisposable == nil {
+            var didEmitInitial = false
             self.rgFeatureLayoutSettingsDisposable = (combineLatest(
                 rgFeatureBoolSignal("features.hideFolderUnreadCount", defaultValue: false),
                 rgFeatureBoolSignal("compactFolderNames", defaultValue: false),
                 rgFeatureStringSignal("features.chatListFolderTabDisplayMode", defaultValue: "text")
             )
-            |> skip(1)
             |> deliverOnMainQueue).start(next: { [weak self] _ in
+                if !didEmitInitial {
+                    didEmitInitial = true
+                    return
+                }
                 self?.requestLayout(transition: .immediate)
             })
         }
@@ -4407,12 +4411,12 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
         self.dockUnreadPending = true
         self.dockUnreadGeneration &+= 1
         let generation = self.dockUnreadGeneration
-        self.dockUnreadDisposable.set((self.context.sharedContext.accountManager.sharedData(keys: [ApplicationSpecificSharedDataKeys.inAppNotificationSettings])
+        let dockUnreadSignal: Signal<[[ChatListIndex]], NoError> = self.context.sharedContext.accountManager.sharedData(keys: [ApplicationSpecificSharedDataKeys.inAppNotificationSettings])
         |> take(1)
-        |> mapToSignal { [postbox = self.context.account.postbox] data in
+        |> mapToSignal { [postbox = self.context.account.postbox] data -> Signal<[[ChatListIndex]], NoError> in
             let settings = data.entries[ApplicationSpecificSharedDataKeys.inAppNotificationSettings]?.get(InAppNotificationSettings.self) ?? .defaultSettings
-            return postbox.transaction { transaction in
-                return transaction.dockUnreadChatListIndices(filters: predicates, includeTags: settings.totalUnreadCountIncludeTags, includePeer: { peer in
+            return postbox.transaction { transaction -> [[ChatListIndex]] in
+                return transaction.dockUnreadChatListIndices(filters: predicates, includeTags: settings.totalUnreadCountIncludeTags, includePeer: { peer -> Bool in
                     if let community = peer as? TelegramCommunity {
                         return community.collapsedInDialogs == true
                     }
@@ -4420,6 +4424,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
                 })
             }
         }
+        self.dockUnreadDisposable.set((dockUnreadSignal
         |> deliverOnMainQueue).start(next: { [weak self, weak container] lists in
             guard let self, let container, self.dockUnreadGeneration == generation else { return }
             let stillCurrent = container.currentItemNode.chatListFilter.map { ChatListFilterTabEntryId.filter($0.id) } ?? .all

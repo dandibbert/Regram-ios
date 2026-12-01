@@ -7,6 +7,7 @@ import UIKit
 import Display
 import AsyncDisplayKit
 import SwiftSignalKit
+import Postbox
 import TelegramCore
 import TelegramPresentationData
 import TelegramUIPreferences
@@ -527,7 +528,7 @@ private func mappedInsertEntries(context: AccountContext, nodeInteraction: ChatL
                         hiddenOffset: threadInfo?.isHidden == true && !revealed,
                         interaction: nodeInteraction
                     ), directionHint: entry.directionHint)
-                case let .peers(filter, isSelecting, _, _, filters, displayAutoremoveTimeout, displayPresence):
+                case let .peers(filter, isSelecting, _, _, _, displayAutoremoveTimeout, displayPresence):
                     let itemPeer = peer.chatOrMonoforumMainPeer
                     var chatPeer: EnginePeer?
                     if let peer = peer.peers[peer.peerId] {
@@ -907,7 +908,7 @@ private func mappedUpdateEntries(context: AccountContext, nodeInteraction: ChatL
                             hiddenOffset: threadInfo?.isHidden == true && !revealed,
                             interaction: nodeInteraction
                     ), directionHint: entry.directionHint)
-                    case let .peers(filter, isSelecting, _, _, filters, displayAutoremoveTimeout, displayPresence):
+                    case let .peers(filter, isSelecting, _, _, _, displayAutoremoveTimeout, displayPresence):
                         let itemPeer = peer.chatOrMonoforumMainPeer
                         var chatPeer: EnginePeer?
                         if let peer = peer.peers[peer.peerId] {
