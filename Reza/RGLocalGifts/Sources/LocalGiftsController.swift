@@ -232,7 +232,7 @@ public func rgPresentLocalGiftPurchase(context: AccountContext, gift: StarGift.G
 public func rgPresentLocalGiftPurchase(context: AccountContext, gift: StarGift, price: Int64, currency: CurrencyAmount.Currency = .stars, controller: ViewController, purchased: ((StarGift) -> Void)? = nil, completion: ((Bool) -> Void)? = nil) {
     let data = context.sharedContext.currentPresentationData.with { $0 }
     let language = data.strings.rgLanguageCode
-    let localCurrency: RGLocalCurrency = currency == .ton ? .ton : .stars
+    let localCurrency: RGLocalGiftCurrency = currency == .ton ? .ton : .stars
     DispatchQueue.global(qos: .userInitiated).async {
         let result = rgBuyLocalGift(context: context, gift: gift, price: price, currency: localCurrency)
         let title: String
