@@ -6936,7 +6936,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                 ), resources: ChatLookThemeResources(mediaBox: accountManager.mediaBox), cache: chatLookCache)
                 let chatTheme = resolution.chatTheme
                 let useDarkAppearance = resolution.useDarkAppearance
-                let presentationData = presentationData.withUpdated(theme: resolution.look.theme).withUpdated(chatWallpaper: resolution.look.wallpaper).withChatBubbleCorners(resolution.look.bubbleCorners)
+                var presentationData = presentationData.withUpdated(theme: resolution.look.theme).withUpdated(chatWallpaper: resolution.look.wallpaper).withChatBubbleCorners(resolution.look.bubbleCorners)
                 
                 let fontConfiguration = RGSimpleSettings.shared.fontConfiguration
                 if strongSelf.rgFontConfiguration != fontConfiguration {
