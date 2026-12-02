@@ -165,6 +165,8 @@ extension ChatListV2Screen {
                             self.shared.currentPageData.interactionHost.interaction?.openAccountFreezeInfo()
                         case let .link(_, url, _, _):
                             self.shared.currentPageData.interactionHost.interaction?.openUrl(url)
+                        case let .rgUrl(_, _, _, url, _, _):
+                            self.shared.currentPageData.interactionHost.interaction?.openUrl(url)
                         }
                     },
                     dismissAction: { [weak self] notice in
