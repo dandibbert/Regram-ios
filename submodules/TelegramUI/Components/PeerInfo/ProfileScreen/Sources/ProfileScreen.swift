@@ -1482,4 +1482,8 @@ extension ProfileScreen: ProfilePageCoreController {
     func pageCoreRoute(_ action: ProfileAction, source: ProfileActionSource) {
         self.actionRouter.perform(action, source: source)
     }
+
+    // MARK: Regram — Settings tab context action conformance on PeerInfoScreen.
+    public func tabBarItemContextActionRawUIView(sourceView: UIView, gesture: ContextGesture?) {
+    }
 }

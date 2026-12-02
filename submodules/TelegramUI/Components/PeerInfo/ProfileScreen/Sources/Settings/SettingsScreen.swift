@@ -8,6 +8,7 @@ import AccountContext
 import ComponentFlow
 import ViewControllerComponent
 import PeerInfoData
+import PeerInfoCommon
 import PeerInfoPaneNode
 import ProfileModel
 import SettingsModel
@@ -383,6 +384,15 @@ public final class SettingsScreen: ViewControllerComponentContainer, PeerInfoScr
 
     /// Today's account switcher: Add Account, this account, then the others (a tap switches).
     override public func tabBarItemContextAction(sourceView: ContextExtractedContentContainingView, gesture: ContextGesture) {
+        self.presentTabBarContextMenu(source: SettingsTabContextReferenceContentSource(sourceView: sourceView), gesture: gesture)
+    }
+
+    // MARK: Regram
+    public func tabBarItemContextActionRawUIView(sourceView: UIView, gesture: ContextGesture?) {
+        self.presentTabBarContextMenu(source: HeaderContextReferenceContentSource(controller: self, sourceView: sourceView), gesture: gesture)
+    }
+
+    private func presentTabBarContextMenu(source: ContextReferenceContentSource, gesture: ContextGesture?) {
         guard let (maybePrimary, other) = self.accountsAndPeersValue, let primary = maybePrimary else {
             return
         }
@@ -409,7 +419,7 @@ public final class SettingsScreen: ViewControllerComponentContainer, PeerInfoScr
                 f(.dismissWithoutContent)
             }), true))
         }
-        let controller = makeContextController(presentationData: presentationData, source: .reference(SettingsTabContextReferenceContentSource(sourceView: sourceView)), items: .single(ContextController.Items(content: .list(items))), recognizer: nil, gesture: gesture)
+        let controller = makeContextController(presentationData: presentationData, source: .reference(source), items: .single(ContextController.Items(content: .list(items))), recognizer: nil, gesture: gesture)
         self.context.sharedContext.mainWindow?.presentInGlobalOverlay(controller)
     }
 
