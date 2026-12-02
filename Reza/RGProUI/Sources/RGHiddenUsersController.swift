@@ -173,9 +173,11 @@ private func rgPeerSettingListController(context: AccountContext, titleKey: Stri
             }
             return
         }
-        context.sharedContext.pushPeerInfoController(context: context, peer: peer, push: { controller in
-            pushControllerImpl?(controller)
-        })
+        MainActor.assumeIsolated {
+            context.sharedContext.pushPeerInfoController(context: context, peer: peer, push: { controller in
+                pushControllerImpl?(controller)
+            })
+        }
     }, removePeer: { peerId in
         removePeerId(peerId.toInt64())
         statePromise.set(peerIds())
