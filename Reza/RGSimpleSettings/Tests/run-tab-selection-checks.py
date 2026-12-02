@@ -125,6 +125,7 @@ final class Host {
     init(_ controllers: [ViewController]) { install(); replace(controllers) }
     func install() { CALLBACKS }
     func rgCancelInteractiveReturnToChats() {}
+    func finishTabSwipeImmediately() {}
     func replace(_ controllers: [ViewController]) {
         REBUILD_PRELUDE
         self.controllers = controllers
