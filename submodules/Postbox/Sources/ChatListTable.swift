@@ -421,8 +421,8 @@ final class ChatListTable: Table {
                         if let pin = pins[offset][peerId] {
                             results[offset].append(ChatListIndex(pinningIndex: pin, messageIndex: messageIndex))
                         } else {
-                            let summary = resolveChatListMessageTagSummaryResultCalculation(postbox: postbox, peerId: peerId, threadId: nil, calculation: filter.messageTagSummary)
-                            if filter.includes(peer: peer, groupId: group, isRemovedFromTotalUnreadCount: false, isUnread: true, isContact: isContact, messageTagSummaryResult: summary) {
+                            let messageCounterResult = resolveChatListMessageCounterResult(postbox: postbox, peerId: peerId, kind: filter.messageCounterKind)
+                            if filter.includes(peer: peer, groupId: group, isRemovedFromTotalUnreadCount: false, isUnread: true, isContact: isContact, messageCounterResult: messageCounterResult) {
                                 results[offset].append(ChatListIndex(pinningIndex: nil, messageIndex: messageIndex))
                             }
                         }
