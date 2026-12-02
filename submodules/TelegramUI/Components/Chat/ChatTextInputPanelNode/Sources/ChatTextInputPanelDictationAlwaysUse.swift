@@ -168,7 +168,7 @@ extension ChatTextInputPanelDictation {
             switch error {
             case .nonPremiumFlood:
                 return .limitExceeded
-            case .generic:
+            case .invalidLanguage, .generic:
                 return .generic
             }
         }
