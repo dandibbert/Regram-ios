@@ -1856,7 +1856,7 @@ private final class NotificationServiceHandler {
                                     var content = content
 
                                     // MARK: Regram
-                                    if let mediaAction = customMedia as? TelegramMediaAction, case .pinnedMessageUpdated = mediaAction.action {
+                                    if !content.dismissAfterDelivery, !content.isEmpty, let mediaAction = storedMessage?.media.first as? TelegramMediaAction, case .pinnedMessageUpdated = mediaAction.action {
                                         content.isPinned = true
                                     }
                                     
