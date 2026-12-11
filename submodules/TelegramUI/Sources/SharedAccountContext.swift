@@ -3069,8 +3069,6 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                 case .quote, .rgAddToMessageFilter: // MARK: Regram
                     // A feed bubble's selection offers no Quote or chat-only message filter.
                     break
-                case .rgAddToMessageFilter: // MARK: Regram — chat-only action
-                    break
                 }
             },
             displayImportedMessageTooltip: { _ in
