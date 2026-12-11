@@ -650,38 +650,6 @@ public final class SettingsScreen: ViewControllerComponentContainer, PeerInfoScr
         self.context.sharedContext.mainWindow?.presentInGlobalOverlay(controller)
     }
 
-    // MARK: Regram
-    public func tabBarItemContextActionRawUIView(sourceView: UIView, gesture: ContextGesture?) {
-        guard let (maybePrimary, other) = self.accountsAndPeersValue, let primary = maybePrimary else {
-            return
-        }
-        let presentationData = self.context.sharedContext.currentPresentationData.with { $0 }
-        let strings = presentationData.strings
-
-        var items: [ContextMenuItem] = []
-        items.append(.action(ContextMenuActionItem(text: strings.Settings_AddAccount, icon: { theme in
-            return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Add"), color: theme.contextMenu.primaryColor)
-        }, action: { [weak self] _, f in
-            self?.openSettings(.addAccount)
-            f(.dismissWithoutContent)
-        })))
-        items.append(.custom(AccountPeerContextItem(context: self.context, account: self.context.account, peer: primary.1, action: { _, f in
-            f(.default)
-        }), true))
-        if !other.isEmpty {
-            items.append(.separator)
-        }
-        for account in other {
-            let id = account.0.account.id
-            items.append(.custom(AccountPeerContextItem(context: self.context, account: account.0.account, peer: account.1, action: { [weak self] _, f in
-                self?.switchToAccount(id: id)
-                f(.dismissWithoutContent)
-            }), true))
-        }
-        let controller = makeContextController(presentationData: presentationData, source: .reference(HeaderContextReferenceContentSource(controller: self, sourceView: sourceView)), items: .single(ContextController.Items(content: .list(items))), gesture: gesture)
-        self.context.sharedContext.mainWindow?.presentInGlobalOverlay(controller)
-    }
-
     /// Today's: ⌘0 opens Saved Messages.
     public var keyShortcuts: [KeyShortcut] {
         return [
