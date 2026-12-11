@@ -157,6 +157,15 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
     }
 
     private var badgeDisposable: Disposable?
+    // MARK: Regram — unread navigation is local to this account's root chat controller.
+    private var dockUnreadBadgeCount: Int32?
+    private var dockUnreadOrigin: ChatListFilterTabEntryId?
+    private var dockUnreadLastFolder: ChatListFilterTabEntryId?
+    private var dockUnreadLastPeer: EnginePeer.Id?
+    private var dockUnreadGeneration = 0
+    private var dockUnreadPending = false
+    private var dockUnreadQueuedTaps = 0
+    private let dockUnreadDisposable = MetaDisposable()
     private var badgeIconDisposable: Disposable?
     
     private var didAppear = false
@@ -494,6 +503,9 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
                 strongSelf.chatListDisplayNode.scrollToTop()
             }
         }
+        self.handleTabBarTap = { [weak self] reselected in
+            return self?.handleDockUnreadTabTap(reselected: reselected) ?? false
+        }
         self.scrollToTopWithTabBar = { [weak self] in
             guard let strongSelf = self else {
                 return
@@ -550,7 +562,9 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
         
         self.badgeDisposable = (combineLatest(renderedTotalUnreadCount(accountManager: context.sharedContext.accountManager, engine: context.engine), self.presentationDataValue.get()) |> deliverOnMainQueue).startStrict(next: { [weak self] count, presentationData in
             if let strongSelf = self {
+                strongSelf.dockUnreadBadgeCount = count.0
                 if count.0 == 0 {
+                    strongSelf.resetDockUnreadNavigation()
                     strongSelf.tabBarItem.badgeValue = ""
                     strongSelf.tabBarItem.accessibilityValue = nil
                 } else {
@@ -731,6 +745,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
         self.openMessageFromSearchDisposable.dispose()
         self.sideListTopicIconsDisposable?.dispose()
         self.badgeDisposable?.dispose()
+        self.dockUnreadDisposable.dispose()
         self.badgeIconDisposable?.dispose()
         self.passcodeLockTooltipDisposable.dispose()
         self.inForegroundDisposable?.dispose()
@@ -2845,6 +2860,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
     
     override public func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        self.resetDockUnreadNavigation()
         self.isOnScreenForListViews = false
         self.updateListViewsNode()
         
@@ -4194,6 +4210,127 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
         }))
     }
     
+    // MARK: Regram — preserve folder ordering across automatic switches and deduplicate peers.
+    private func handleDockUnreadTabTap(reselected: Bool) -> Bool {
+        guard self.canJumpToDockUnread(), self.dockUnreadBadgeCount != 0 else {
+            self.resetDockUnreadNavigation()
+            return false
+        }
+        if self.dockUnreadPending {
+            self.dockUnreadQueuedTaps = min(self.dockUnreadQueuedTaps + 1, 8)
+            return true
+        }
+
+        let container = self.chatListDisplayNode.mainContainerNode
+        let current = container.currentItemNode.chatListFilter.map { ChatListFilterTabEntryId.filter($0.id) } ?? .all
+        let available = self.visibleDockUnreadFilters(in: container)
+        guard !available.isEmpty else { return false }
+        if self.dockUnreadLastFolder != current || self.dockUnreadOrigin.map({ origin in !available.contains(where: { $0.id == origin }) }) == true {
+            self.dockUnreadOrigin = available.contains(where: { $0.id == current }) ? current : available[0].id
+            self.dockUnreadLastPeer = nil
+        }
+        let start = available.firstIndex(where: { $0.id == self.dockUnreadOrigin }) ?? 0
+        let folders = Array(available[start...]) + Array(available[..<start])
+        let predicates = folders.map { folder -> ChatListFilterPredicate? in
+            guard let filter = folder.filter, case let .filter(_, _, _, data) = filter else { return nil }
+            return chatListFilterPredicate(filter: data, accountPeerId: self.context.account.peerId)
+        }
+
+        self.dockUnreadPending = true
+        self.dockUnreadGeneration &+= 1
+        let generation = self.dockUnreadGeneration
+        let dockUnreadSignal: Signal<[[ChatListIndex]], NoError> = self.context.sharedContext.accountManager.sharedData(keys: [ApplicationSpecificSharedDataKeys.inAppNotificationSettings])
+        |> take(1)
+        |> mapToSignal { [postbox = self.context.account.postbox] data -> Signal<[[ChatListIndex]], NoError> in
+            let settings = data.entries[ApplicationSpecificSharedDataKeys.inAppNotificationSettings]?.get(InAppNotificationSettings.self) ?? .defaultSettings
+            return postbox.transaction { transaction -> [[ChatListIndex]] in
+                return transaction.dockUnreadChatListIndices(filters: predicates, includeTags: settings.totalUnreadCountIncludeTags, includePeer: { peer -> Bool in
+                    if let community = peer as? TelegramCommunity {
+                        return community.collapsedInDialogs == true
+                    }
+                    return true
+                })
+            }
+        }
+        self.dockUnreadDisposable.set((dockUnreadSignal
+        |> deliverOnMainQueue).start(next: { [weak self, weak container] lists in
+            guard let self, let container, self.dockUnreadGeneration == generation else { return }
+            let stillCurrent = container.currentItemNode.chatListFilter.map { ChatListFilterTabEntryId.filter($0.id) } ?? .all
+            guard self.canJumpToDockUnread(), self.viewIfLoaded?.window != nil, current == stillCurrent, self.visibleDockUnreadFilters(in: container) == available else {
+                self.resetDockUnreadNavigation()
+                return
+            }
+
+            var seen = Set<EnginePeer.Id>()
+            var destinations: [(ChatListFilterTabEntryId, ChatListIndex)] = []
+            for (folder, indices) in zip(folders, lists) {
+                for index in indices where seen.insert(index.messageIndex.id.peerId).inserted {
+                    destinations.append((folder.id, index))
+                }
+            }
+            guard !destinations.isEmpty else {
+                self.resetDockUnreadNavigation()
+                if reselected {
+                    self.scrollToTopWithTabBar?()
+                }
+                return
+            }
+            let previous = destinations.firstIndex(where: { $0.1.messageIndex.id.peerId == self.dockUnreadLastPeer })
+            let (folder, index) = destinations[previous.map { ($0 + 1) % destinations.count } ?? 0]
+            let complete = { [weak self, weak container] in
+                guard let self, let container, self.dockUnreadGeneration == generation else { return }
+                self.dockUnreadPending = false
+                let node = container.currentItemNode
+                let nodeFolder = node.chatListFilter.map { ChatListFilterTabEntryId.filter($0.id) } ?? .all
+                guard self.canJumpToDockUnread(), self.viewIfLoaded?.window != nil, nodeFolder == folder else {
+                    self.resetDockUnreadNavigation()
+                    return
+                }
+                self.dockUnreadLastFolder = folder
+                self.dockUnreadLastPeer = index.messageIndex.id.peerId
+                node.scrollToDockUnreadChat(index)
+                if self.dockUnreadQueuedTaps > 0 {
+                    self.dockUnreadQueuedTaps -= 1
+                    _ = self.handleDockUnreadTabTap(reselected: true)
+                }
+            }
+            if folder == current {
+                complete()
+            } else {
+                container.switchToFilter(id: folder, completion: complete)
+                // A concurrent folder gesture/rebuild may discard switchToFilter's completion.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                    guard let self, self.dockUnreadGeneration == generation, self.dockUnreadPending else { return }
+                    self.resetDockUnreadNavigation()
+                }
+            }
+        }))
+        return true
+    }
+
+    private func visibleDockUnreadFilters(in container: ChatListContainerNode) -> [ChatListContainerNodeFilter] {
+        let all = container.availableFilters
+        guard RGSimpleSettings.shared.allChatsHidden else { return all }
+        let filtered = all.filter { $0.id != .all }
+        return filtered.isEmpty ? all : filtered
+    }
+
+    private func canJumpToDockUnread() -> Bool {
+        guard case .chatList(groupId: .root) = self.location else { return false }
+        let node = self.chatListDisplayNode
+        return node.searchDisplayController == nil && node.inlineStackContainerNode == nil && !node.isEditing && !node.isReorderingFilters
+    }
+
+    private func resetDockUnreadNavigation() {
+        self.dockUnreadGeneration &+= 1
+        self.dockUnreadPending = false
+        self.dockUnreadQueuedTaps = 0
+        self.dockUnreadDisposable.set(nil)
+        self.dockUnreadOrigin = nil
+        self.dockUnreadLastFolder = nil
+        self.dockUnreadLastPeer = nil
+    }
+
     /// Turns the temporary "Show Unread" mode on or off; turning it on from a tab's menu also switches to that tab.
     func setIsUnreadOnly(_ value: Bool, switchingTo id: ChatListFilterTabEntryId? = nil) {
         let containerNode = self.chatListDisplayNode.mainContainerNode
@@ -4206,7 +4343,6 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
         }
         self.requestLayout(transition: .animated(duration: 0.4, curve: .spring))
     }
-    
     func selectTab(id: ChatListFilterTabEntryId, switchToChatsIfNeeded: Bool = true) {
         if self.parent == nil, switchToChatsIfNeeded {
             if let navigationController = self.context.sharedContext.mainWindow?.viewController as? NavigationController {
