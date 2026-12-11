@@ -7,7 +7,7 @@ import UIKit
 import Display
 import AsyncDisplayKit
 import SwiftSignalKit
-import Postbox
+import Postbox // MARK: Regram
 import TelegramCore
 import TelegramPresentationData
 import TelegramUIPreferences
@@ -156,8 +156,6 @@ public final class ChatListNodeInteraction {
     
     public var searchTextHighightState: String?
     public var highlightedChatLocation: ChatListHighlightedLocation?
-    // MARK: Regram — a visual flash only, separate from the selected/open chat.
-    var dockUnreadHighlightedPeerId: EnginePeer.Id?
     
     var isSearchMode: Bool = false
     
@@ -2315,7 +2313,7 @@ public final class ChatListNode: ListViewImpl {
                 // MARK: Regram — observe changes while inference is pending. Repeating an
                 // Initial/UpdateVisible transaction for each verdict can reset list loading.
                 var first = true
-                return (Signal<Void, NoError>.single(()) |> then(rgContentFiltersDidChange() |> deliverOn(viewProcessingQueue)))
+                return (Signal<Void, NoError>.single(()) |> then(rgContentFilterSettingsDidChange() |> deliverOn(viewProcessingQueue)))
                 |> mapToSignal { _ -> Signal<ChatListNodeViewUpdate, NoError> in
                     let value = first ? update : ChatListNodeViewUpdate(list: update.list, type: .Generic, scrollPosition: nil)
                     first = false
@@ -2324,6 +2322,7 @@ public final class ChatListNode: ListViewImpl {
                 }
                 |> rgChatListPreviewUpdates()
             }
+            |> rgDeduplicateChatListUpdates() // MARK: Regram
             |> map { update in
                 return (update, listLocation.filter)
             }
@@ -2597,7 +2596,7 @@ public final class ChatListNode: ListViewImpl {
                 }
                 return combineLatest(
                     context.engine.messages.chatList(group: .root, count: 1),
-                    Signal<Void, NoError>.single(()) |> then(rgContentFiltersDidChange())
+                    Signal<Void, NoError>.single(()) |> then(rgContentFilterSettingsDidChange())
                 )
                 |> map { chatList, _ -> EngineChatList.GroupItem? in
                     guard let group = chatList.groupItems.first(where: { $0.id == .archive }) else {
@@ -4311,47 +4310,6 @@ public final class ChatListNode: ListViewImpl {
         }
     }
     
-    // MARK: Regram — scroll through Postbox without calling peerSelected or changing read state.
-    func scrollToDockUnreadChat(_ index: ChatListIndex) {
-        let peerId = index.messageIndex.id.peerId
-        let target = EngineChatList.Item.Index.chatList(index)
-        let source = self.currentlyVisibleLatestChatListIndex() ?? .chatList(.absoluteLowerBound)
-        if let chatListView = (self.opaqueTransactionState as? ChatListOpaqueTransactionState)?.chatListView,
-           let arrayIndex = chatListView.filteredEntries.firstIndex(where: { entry in
-               if case let .PeerEntry(peerEntry) = entry {
-                   return peerEntry.peer.peerId == peerId
-               }
-               return false
-           }) {
-            let listIndex = chatListView.filteredEntries.count - 1 - arrayIndex
-            let directionHint: ListViewScrollToItemDirectionHint = source > target ? .Down : .Up
-            self.transaction(deleteIndices: [], insertIndicesAndItems: [], updateIndicesAndItems: [], options: [.Synchronous], scrollToItem: ListViewScrollToItem(index: listIndex, position: .center(.top), animated: true, curve: .Default(duration: nil), directionHint: directionHint), updateSizeAndInsets: nil, stationaryItemRange: nil, updateOpaqueState: nil, completion: { _ in })
-        } else {
-            var location: ChatListNodeLocation = .scroll(index: target, sourceIndex: source, scrollPosition: .center(.top), animated: true, filter: self.chatListFilter)
-            if self.currentLocation == location {
-                let fallbackSource: EngineChatList.Item.Index = source == .chatList(.absoluteLowerBound) ? .chatList(.absoluteUpperBound) : .chatList(.absoluteLowerBound)
-                location = .scroll(index: target, sourceIndex: fallbackSource, scrollPosition: .center(.top), animated: true, filter: self.chatListFilter)
-            }
-            self.setChatListLocation(location)
-        }
-        self.dockUnreadHighlightGeneration &+= 1
-        let generation = self.dockUnreadHighlightGeneration
-        self.updateDockUnreadHighlight(peerId)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in
-            guard let self, self.dockUnreadHighlightGeneration == generation else { return }
-            self.updateDockUnreadHighlight(nil)
-        }
-    }
-
-    private func updateDockUnreadHighlight(_ peerId: EnginePeer.Id?) {
-        self.interaction?.dockUnreadHighlightedPeerId = peerId
-        self.forEachItemNode { itemNode in
-            (itemNode as? ChatListItemNode)?.updateIsHighlighted(transition: peerId == nil ? .animated(duration: 0.22, curve: .easeInOut) : .immediate)
-        }
-    }
-
-    private var dockUnreadHighlightGeneration = 0
-
     private func setChatListLocation(_ location: ChatListNodeLocation) {
         self.currentLocation = location
         self.chatListLocation.set(ChatListNodeLocationRequest(location: location, unreadOnly: self.isUnreadOnly))

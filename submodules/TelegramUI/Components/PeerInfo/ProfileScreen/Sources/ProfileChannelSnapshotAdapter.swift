@@ -7,6 +7,7 @@ import PeerInfoData
 import PremiumUI
 import TelegramStringFormatting
 import ProfileModel
+import LocalizedPeerData // MARK: Regram
 
 extension ProfileSnapshot {
     /// A broadcast channel's values (slice 6a, N §1–§3), resolved from today's channel data. nil for any other peer.
@@ -19,7 +20,8 @@ extension ProfileSnapshot {
         let cachedData = data.cachedData as? CachedChannelData
 
         // Today's title (`PeerInfoHeaderNode.swift:1281-1313`), the group's rules.
-        var title = peer.displayTitle(strings: strings, displayOrder: presentationData.nameDisplayOrder)
+        // MARK: Regram — display local channel remark when set.
+        var title = peer.rgGroupDisplayTitle(accountId: context.account.peerId.toInt64(), strings: strings, displayOrder: presentationData.nameDisplayOrder)
         title = title.replacingOccurrences(of: "\u{1160}", with: "").replacingOccurrences(of: "\u{3164}", with: "")
         if title.replacingOccurrences(of: "\u{fe0e}", with: "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             if let addressName = peer.addressName, !addressName.isEmpty {
@@ -112,8 +114,8 @@ extension ProfileSnapshot {
             link: link,
             description: about,
             showsCommunityCard: showsCommunityCard,
-            // Today's Administrators, Subscribers and Requests: the owner or an admin who bans (PIT:783-804).
-            canViewMembers: isCreator || channel.adminRights?.rights.contains(.canBanUsers) == true,
+            // Today's Administrators, Subscribers and Requests: allow any channel admin to view (MARK: Regram).
+            canViewMembers: isCreator || channel.adminRights != nil,
             adminCount: cachedData?.participantsSummary.adminCount.map(Int.init),
             memberCount: cachedData?.participantsSummary.memberCount.map(Int.init),
             requestCount: data.requests.map { Int($0.count) } ?? 0,
@@ -186,6 +188,7 @@ extension ProfileSnapshot {
             canDeleteHistory: canDeleteHistory
         )
         menu.isBroadcast = true
+        menu.showAdminShortcuts = true // MARK: Regram
         menu.starGiftsAvailable = cachedData?.flags.contains(.starGiftsAvailable) ?? false
         // Today's More lists the buttons the header folded: the unfolded set's Search, gone from the row.
         let unfoldedKeys = peerInfoHeaderButtons(peer: peer, cachedData: data.cachedData, isOpenedFromChat: isOpenedFromChat, isExpanded: false, videoCallsEnabled: true, isSecretChat: false, isContact: false, threadInfo: nil)
@@ -194,6 +197,7 @@ extension ProfileSnapshot {
             menu.showsViewDiscussion = true
         }
         var channelWithMenu = channelSnapshot
+        channelWithMenu.showsRecentActions = isCreator || isAdmin // MARK: Regram
         channelWithMenu.menu = menu
         // Edit mode (slice 6c): the owner or any admin (`peerInfoCanEdit`); the fields and save need changeInfo.
         if isCreator || isAdmin {
@@ -219,7 +223,7 @@ private func profileChannelEditFacts(data: PeerInfoScreenData, channel: Telegram
         hasUsername: !(channel.addressName?.isEmpty ?? true),
         canChangeInfo: channel.hasPermission(.changeInfo),
         adminCanInviteUsers: channel.adminRights?.rights.contains(.canInviteUsers) == true,
-        canBanMembers: channel.hasPermission(.banMembers),
+        canBanMembers: channel.hasPermission(.banMembers) || channel.adminRights != nil, // MARK: Regram — match legacy PeerInfo allowing any channel admin to view admin/subscriber/recent-actions rows.
         canManageWelcomeMessages: channel.hasPermission(.manageWelcomeMessages),
         canViewStats: cachedData?.flags.contains(.canViewStats) ?? false,
         inviteCount: data.invitations.map { Int($0.count) } ?? 0,

@@ -13,6 +13,7 @@ import BundleIconComponent
 import MultilineTextComponent
 import ComponentDisplayAdapters
 import ShareController
+import LocalizedPeerData // MARK: Regram
 import AnimatedTextComponent
 import UndoUI
 import SaveToCameraRoll
@@ -24,6 +25,7 @@ import GlassBackgroundComponent
 import SegmentControlComponent
 import UIKitRuntimeUtils
 import RGStrings // MARK: Regram
+import RGSimpleSettings // MARK: Regram
 
 public struct ShareScreenSegmentedValue {
     public let title: String
@@ -316,7 +318,13 @@ public final class ShareScreen: ViewControllerComponentContainer {
     }
     fileprivate let contentReady = Promise<Bool>(false)
     public var shareStory: (() -> Void)? {
-        didSet { self.refreshComponent() }
+        didSet {
+            // MARK: Regram — Settings ▸ Stories ▸ Repost to Story hides the sheet's story cell.
+            if self.shareStory != nil && !RGSimpleSettings.shared.showRepostToStoryV2 {
+                self.shareStory = nil
+            }
+            self.refreshComponent()
+        }
     }
     public var canSendInHighQuality = false
     fileprivate let externalConfiguration: ShareScreenExternalConfiguration?
@@ -356,7 +364,7 @@ public final class ShareScreen: ViewControllerComponentContainer {
         self.segmentedValues = segmentedValues.flatMap { $0.isEmpty ? nil : $0 }
         self.collectibleItemInfo = collectibleItemInfo
         self.forcedActionTitle = forcedActionTitle
-        self.shareStory = shareStory
+        self.shareStory = RGSimpleSettings.shared.showRepostToStoryV2 ? shareStory : nil // MARK: Regram
         var preferredAction = preferredAction
         if case .default = preferredAction, let showInChat, case let .messages(messages) = subject, messages.count == 1, let message = messages.first {
             let title = (updatedPresentationData?.initial ?? context.sharedContext.currentPresentationData.with { $0 }).strings.SharedMedia_ViewInChat
@@ -375,7 +383,7 @@ public final class ShareScreen: ViewControllerComponentContainer {
             contentReady.set(.single(true))
         }
         self.caption = NSAttributedString(string: presetText ?? "")
-        super.init(context: context, component: ShareScreenComponent(model: self.model, sender: self.sender, externalShare: externalShare, initialCaption: self.caption, hasStory: shareStory != nil, animateOut: self.animateOut), navigationBarAppearance: .none, statusBarStyle: .ignore, theme: forceTheme.map { .custom($0) } ?? .default, updatedPresentationData: updatedPresentationData)
+        super.init(context: context, component: ShareScreenComponent(model: self.model, sender: self.sender, externalShare: externalShare, initialCaption: self.caption, hasStory: self.shareStory != nil, animateOut: self.animateOut), navigationBarAppearance: .none, statusBarStyle: .ignore, theme: forceTheme.map { .custom($0) } ?? .default, updatedPresentationData: updatedPresentationData)
         self.navigationPresentation = .flatModal
         self.configureSender()
         if let externalConfiguration {
@@ -1005,7 +1013,7 @@ private final class ShareScreenComponent: Component {
                     if index != 0 {
                         subtitle.append(AnimatedTextComponent.Item(id: "separator-\(peer.id)", isUnbreakable: true, content: .text(", ")))
                     }
-                    let name = peer.id == model.context.account.peerId ? strings.DialogList_SavedMessages : model.displayPeer(peer).compactDisplayTitle
+                    let name = peer.id == model.context.account.peerId ? strings.DialogList_SavedMessages : model.displayPeer(peer).rgGroupCompactDisplayTitle(accountId: model.context.account.peerId.toInt64()) // MARK: Regram
                     subtitle.append(AnimatedTextComponent.Item(id: peer.id, isUnbreakable: true, content: .text(name)))
                 }
             }
@@ -1078,7 +1086,7 @@ private final class ShareScreenComponent: Component {
             let sheetDefaultHeight: CGFloat = loadingNode == nil ? min(540.0, height) : (loadingNode is ShareProlongedLoadingContainerNode ? 420.0 : 260.0)
             let size = self.sheet.update(transition: transition, component: AnyComponent(ResizableSheetComponent<EnvironmentType>(
                 content: AnyComponent(ShareScreenBodyComponent(content: AnyComponent(content), loadingNode: loadingNode, loadingHeight: isEmbedded ? height : sheetDefaultHeight)),
-                titleItem: AnyComponent(ShareScreenHeaderComponent(title: nestedPeer.map { model.displayPeer($0).compactDisplayTitle } ?? strings.ShareScreen_Title, subtitle: model.forumPeer == nil ? subtitle : [AnimatedTextComponent.Item(id: "topic", isUnbreakable: true, content: .text(model.forumPeer?._asPeer().isMonoForum == true ? strings.ShareMenu_SelectChats : strings.ShareMenu_SelectTopic))], theme: theme, isHidden: loadingNode == nil && model.isSearching && nestedPeer == nil)),
+                titleItem: AnyComponent(ShareScreenHeaderComponent(title: nestedPeer.map { model.displayPeer($0).rgGroupCompactDisplayTitle(accountId: model.context.account.peerId.toInt64()) } ?? strings.ShareScreen_Title, subtitle: model.forumPeer == nil ? subtitle : [AnimatedTextComponent.Item(id: "topic", isUnbreakable: true, content: .text(model.forumPeer?._asPeer().isMonoForum == true ? strings.ShareMenu_SelectChats : strings.ShareMenu_SelectTopic))], theme: theme, isHidden: loadingNode == nil && model.isSearching && nestedPeer == nil)),
                 leftItem: AnyComponent(ShareScreenBarButtonComponent(theme: theme, title: nestedPeer == nil ? strings.Common_Close : strings.Common_Back, icon: nestedPeer == nil ? "Navigation/Close" : "Navigation/Back", isVisible: loadingNode != nil || !model.isSearching || nestedPeer != nil, action: {
                     if loadingNode != nil { (controller() as? ShareScreen)?.close() } else if model.forumPeer != nil { model.closeForum() } else if model.communityPeer != nil { model.closeCommunity() } else { (controller() as? ShareScreen)?.close() }
                 })),

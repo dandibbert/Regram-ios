@@ -2011,8 +2011,9 @@ final class UniversalVideoGalleryItemNode: ZoomableContentGalleryItemNode {
                 }
             }
 
-            // MARK: Regram — relocated player tools must also be reachable for non-message video sources.
-            let hasSettingsButton = controls.settings || (!isAnimated && !disablePlayerControls)
+            // MARK: Regram — relocated player tools must also be reachable for non-message video sources,
+            // while still keeping secret / view-once videos free of settings chrome.
+            let hasSettingsButton = controls.settings || (!item.isSecret && !isAnimated && !disablePlayerControls)
             if barButtonItems.isEmpty && (hasSettingsButton || self.hasPictureInPicture || self.displayStickersButton) {
                 let moreMenuItem = UIBarButtonItem(customDisplayNode: self.moreBarButton)!
                 moreMenuItem.accessibilityLabel = self.presentationData.strings.Common_More
@@ -3905,8 +3906,15 @@ final class UniversalVideoGalleryItemNode: ZoomableContentGalleryItemNode {
                     items.append(.action(ContextMenuActionItem(text: strongSelf.presentationData.strings.Gallery_SaveImage, icon: { theme in generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Download"), color: theme.contextMenu.primaryColor) }, action: { [weak self] _, f in
                         f(.default)
                         
-                        let _ = (SaveToCameraRoll.saveToCameraRoll(context: context, userLocation: .peer(message.id.peerId), mediaReference: .message(message: MessageReference(message), media: image), video: videoReference)
-                        |> deliverOnMainQueue).start(completed: { [weak self] in
+                        // MARK: Regram — report PhotoKit errors instead of falsely showing "Image Saved" on failure or denied permission.
+                        let _ = (SaveToCameraRoll.saveToCameraRollWithError(context: context, userLocation: .peer(message.id.peerId), mediaReference: .message(message: MessageReference(message), media: image), video: videoReference)
+                        |> deliverOnMainQueue).start(error: { [weak self] error in
+                            guard let strongSelf = self, case .generic = error, let controller = strongSelf.galleryController() else {
+                                return
+                            }
+                            let failureText = "MediaSave.Failed".i18n(strongSelf.presentationData.strings.rgLanguageCode)
+                            controller.present(UndoOverlayController(presentationData: strongSelf.presentationData, content: .info(title: nil, text: failureText, timeout: nil, customUndoText: nil), elevatedLayout: true, animateInAsReplacement: false, action: { _ in return false }), in: .window(.root))
+                        }, completed: { [weak self] in
                             guard let strongSelf = self else {
                                 return
                             }

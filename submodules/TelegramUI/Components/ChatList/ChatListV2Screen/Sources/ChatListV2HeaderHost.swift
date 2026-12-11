@@ -18,6 +18,7 @@ import MotionBake
 import HeaderPanelContainerComponent
 import HorizontalTabsComponent
 import SearchUI
+import RGSimpleSettings // MARK: Regram
 
 /// The screen's header (design section 9): the reused `ChatListNavigationBar` with the root's content, driven from the
 /// list's reference offset (`applyScroll`, as `ChatListControllerNode.updateNavigationScrolling` drives it).
@@ -47,6 +48,7 @@ final class ChatListV2HeaderHost {
     var onActivateSearch: ((NavigationBarSearchContentNode) -> Void)?
 
     private(set) var height: CGFloat = 0.0
+    private(set) var searchFold: CGFloat = ChatListV2HeaderMetrics.searchFold // MARK: Regram
     /// The header recorded onto the list's flights; made with the header's view.
     private(set) var bake: MotionBake?
 
@@ -126,6 +128,14 @@ final class ChatListV2HeaderHost {
         default:
             storySubscriptions = self.storySubscriptions ?? EngineStorySubscriptions(accountItem: nil, items: [], hasMoreToken: nil)
         }
+        // MARK: Regram — honor bottomBarSettings.topSearchVisible on root chat list.
+        let topSearchEnabled: Bool
+        if case .chatList(.root) = self.model?.location {
+            topSearchEnabled = RGSimpleSettings.shared.bottomBarSettings.topSearchVisible
+        } else {
+            topSearchEnabled = true
+        }
+        self.searchFold = topSearchEnabled ? ChatListV2HeaderMetrics.searchFold : 0.0
         let headerComponent = AnyComponent(ChatListNavigationBar(
                 context: self.context,
                 theme: theme,
@@ -134,7 +144,7 @@ final class ChatListV2HeaderHost {
                 leftInset: environment.safeInsets.left,
                 rightInset: environment.safeInsets.right,
                 trailingButtonsInset: environment.navigationBarTrailingButtonsInset,
-                search: ChatListNavigationBar.Search(isEnabled: true),
+                search: ChatListNavigationBar.Search(isEnabled: topSearchEnabled),
                 activeSearch: self.activeSearch,
                 primaryContent: content,
                 secondaryContent: self.secondaryModel.flatMap { model in
@@ -196,14 +206,14 @@ final class ChatListV2HeaderHost {
                     // resizes as the search field folds. Unrecorded, it stayed laid out for where the flight ends, so a
                     // flight to the top showed the tint at full strength under the folded tabs, ending in a hard line.
                     captures: [.masks],
-                    inputKey: { offset in
-                        return chatListV2HeaderInput(.known(offset))
+                    inputKey: { [weak self] offset in
+                        return chatListV2HeaderInput(.known(offset), searchFold: self?.searchFold ?? ChatListV2HeaderMetrics.searchFold)
                     },
                     kinks: { [weak self] in
                         guard let self else {
                             return []
                         }
-                        return ChatListV2HeaderMetrics.kinks(allowsAvatarsExpansion: self.currentAllowsAvatarsExpansion)
+                        return ChatListV2HeaderMetrics.kinks(allowsAvatarsExpansion: self.currentAllowsAvatarsExpansion, searchFold: self.searchFold)
                     },
                     excludedSubtrees: { [weak self] in
                         // Without the stories expansion the title row's component is the same at every offset, so
@@ -233,7 +243,7 @@ final class ChatListV2HeaderHost {
         guard let headerView = self.headerView else {
             return false
         }
-        let input = chatListV2HeaderInput(.known(offset))
+        let input = chatListV2HeaderInput(.known(offset), searchFold: self.searchFold)
         let allowsAvatarsExpansion = self.currentAllowsAvatarsExpansion
         switch mode {
         case .record:
@@ -257,6 +267,6 @@ final class ChatListV2HeaderHost {
             return
         }
         let allowsAvatarsExpansion = chatListV2AllowsAvatarsExpansion(startedAtTop: self.allowsAvatarsExpansion, storiesUnlocked: headerView.storiesUnlocked)
-        headerView.applyScroll(offset: chatListV2HeaderInput(offset), allowAvatarsExpansion: allowsAvatarsExpansion, forceUpdate: forceUpdate, transition: transition)
+        headerView.applyScroll(offset: chatListV2HeaderInput(offset, searchFold: self.searchFold), allowAvatarsExpansion: allowsAvatarsExpansion, forceUpdate: forceUpdate, transition: transition)
     }
 }

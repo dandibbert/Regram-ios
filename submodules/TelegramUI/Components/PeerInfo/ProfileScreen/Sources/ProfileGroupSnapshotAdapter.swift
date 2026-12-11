@@ -6,6 +6,7 @@ import AccountContext
 import PeerInfoData
 import PeerInfoUI
 import ProfileModel
+import LocalizedPeerData // MARK: Regram
 
 extension ProfileSnapshot {
     /// A group's values (slice 5a, M §1–§3), resolved from today's group data: a legacy group, or a channel that is a
@@ -73,7 +74,8 @@ extension ProfileSnapshot {
         let strings = presentationData.strings
         // Today's title (`PeerInfoHeaderNode.swift:1281-1313`): the filler characters stripped; a blank one falls back to
         // the username, else "_".
-        var title = peer.displayTitle(strings: strings, displayOrder: presentationData.nameDisplayOrder)
+        // MARK: Regram — display local group remark when set.
+        var title = peer.rgGroupDisplayTitle(accountId: context.account.peerId.toInt64(), strings: strings, displayOrder: presentationData.nameDisplayOrder)
         title = title.replacingOccurrences(of: "\u{1160}", with: "").replacingOccurrences(of: "\u{3164}", with: "")
         if title.replacingOccurrences(of: "\u{fe0e}", with: "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             if let addressName = peer.addressName, !addressName.isEmpty {
@@ -82,6 +84,7 @@ extension ProfileSnapshot {
                 title = "_"
             }
         }
+        let groupDisplayTitle = title
         // A forum topic (slice 5d, M §7): the topic's title (filler stripped; a blank one falls back to the group's
         // "@username", else "_", as today's), the group's title as the subtitle pill, the topic's icon and link.
         var topic: ProfileTopic?
@@ -92,7 +95,7 @@ extension ProfileSnapshot {
                 topicTitle = channel.addressName.map { "@\($0)" } ?? "_"
             }
             title = topicTitle
-            statusText = peer.debugDisplayTitle
+            statusText = groupDisplayTitle // MARK: Regram — preserve local group remark in topic subtitle.
             let icon: ProfileTopicIcon
             if thread.threadId == 1 {
                 icon = .general
@@ -252,6 +255,7 @@ extension ProfileSnapshot {
                 leaveInHeader: buttonKeys.contains(.leave),
                 canDeleteHistory: canDeleteHistory
             )
+            menu?.showAdminShortcuts = true // MARK: Regram
         default:
             break
         }

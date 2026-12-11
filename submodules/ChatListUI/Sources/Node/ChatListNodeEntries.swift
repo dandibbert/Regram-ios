@@ -4,6 +4,7 @@ import TelegramCore
 import TelegramPresentationData
 import MergeLists
 import AccountContext
+import RGSimpleSettings // MARK: Regram
 
 public enum ChatListNodeEntryId: Hashable {
     case Header
@@ -187,7 +188,7 @@ public enum ChatListNodeEntry: Comparable, Identifiable {
         
         /// The chat side list's "All Messages" row (`ChatListItemContent.PeerData.isSideListAllThreadsItem`).
         public internal(set) var isSideListAllThreadsItem: Bool = false
-        var rgRevealSortIndex: EngineChatList.Item.Index? // MARK: Regram
+        public var rgRevealSortIndex: EngineChatList.Item.Index? // MARK: Regram
         
         /// A picker's row listed first to keep it at hand (its Saved Messages, chats picked from search while selecting
         /// several): its pinning index only orders it, and this says whether the chat itself is pinned. Nil: the index says.
@@ -695,6 +696,9 @@ public func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNode
     }
     
     let filteredAdditionalItemEntries = view.additionalItems.filter { item -> Bool in
+        if RGSimpleSettings.shared.disableAllAds { // MARK: Regram — hide proxy/PSA promo rows when Disable All Ads is enabled.
+            return false
+        }
         return item.item.renderedPeer.peerId != state.hiddenPsaPeerId
     }
     

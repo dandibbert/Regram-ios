@@ -69,6 +69,8 @@ public enum ProfileMenuItemKind: Equatable {
     case channelAutoDeleteInfo
     case archivedStories
     case statistics
+    case recentActions // MARK: Regram
+    case administrators // MARK: Regram
     case leaveGroup
     case deleteGroup
     // A member's menu (slice 5b): `GroupInfo_ActionSend`, `_ActionEditAdminRank`, `_ActionEditRank`, `_ActionAddRank`,
@@ -152,6 +154,8 @@ public enum ProfileMenuItemKind: Equatable {
     case mute
     case stopBot
     case addToGroup
+    case rgCommonGroupMessages // MARK: Regram
+    case rgAddToFolder // MARK: Regram
 }
 
 public struct ProfileMenuItem: Equatable {

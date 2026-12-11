@@ -35,6 +35,13 @@ private final class CachedChatMessageText {
     let sourceText: String
     let sourceEntities: [MessageTextEntity]?
     let panguEnabled: Bool
+    // MARK: Regram — every other input the derived entities depend on. `hasBots` arrives after the
+    // chat's first layout (ChatControllerContentData fills it once the members/bot info load), and a
+    // reply's media (for timecodes) can load later too; without them in the key, a node first laid
+    // out with `hasBots == false` kept its bot commands stripped for good.
+    let hasBots: Bool
+    let mediaDuration: Double?
+    let isSeekableWebMedia: Bool
     let text: String
     let inputEntities: [MessageTextEntity]?
     let entities: [MessageTextEntity]?
@@ -45,6 +52,9 @@ private final class CachedChatMessageText {
         sourceText: String,
         sourceEntities: [MessageTextEntity]?,
         panguEnabled: Bool,
+        hasBots: Bool,
+        mediaDuration: Double?,
+        isSeekableWebMedia: Bool,
         text: String,
         inputEntities: [MessageTextEntity]?,
         entities: [MessageTextEntity]?,
@@ -54,6 +64,9 @@ private final class CachedChatMessageText {
         self.sourceText = sourceText
         self.sourceEntities = sourceEntities
         self.panguEnabled = panguEnabled
+        self.hasBots = hasBots
+        self.mediaDuration = mediaDuration
+        self.isSeekableWebMedia = isSeekableWebMedia
         self.text = text
         self.inputEntities = inputEntities
         self.entities = entities
@@ -61,8 +74,11 @@ private final class CachedChatMessageText {
         self.panguInsertedUtf16Offsets = panguInsertedUtf16Offsets
     }
     
-    func matches(sourceText: String, sourceEntities: [MessageTextEntity]?, panguEnabled: Bool) -> Bool {
+    func matches(sourceText: String, sourceEntities: [MessageTextEntity]?, panguEnabled: Bool, hasBots: Bool, mediaDuration: Double?, isSeekableWebMedia: Bool) -> Bool {
         if self.panguEnabled != panguEnabled || self.sourceText != sourceText {
+            return false
+        }
+        if self.hasBots != hasBots || self.mediaDuration != mediaDuration || self.isSeekableWebMedia != isSeekableWebMedia {
             return false
         }
         if let current = self.sourceEntities, let sourceEntities = sourceEntities {
@@ -566,7 +582,9 @@ public class ChatMessageTextBubbleContentNode: ChatMessageBubbleContentNode {
                 var entities: [MessageTextEntity]?
                 var updatedCachedChatMessageText: CachedChatMessageText?
 
-                if let cached = currentCachedChatMessageText, cached.matches(sourceText: originalSourceText, sourceEntities: originalSourceEntities, panguEnabled: panguEnabled) {
+                let originalMediaDuration = mediaDuration
+                let hasBots = item.associatedData.hasBots
+                if let cached = currentCachedChatMessageText, cached.matches(sourceText: originalSourceText, sourceEntities: originalSourceEntities, panguEnabled: panguEnabled, hasBots: hasBots, mediaDuration: originalMediaDuration, isSeekableWebMedia: isSeekableWebMedia) {
                     rawText = cached.text
                     messageEntities = cached.inputEntities
                     entities = cached.entities
@@ -625,7 +643,7 @@ public class ChatMessageTextBubbleContentNode: ChatMessageBubbleContentNode {
                         }
                     }
                     
-                    if !item.associatedData.hasBots {
+                    if !hasBots {
                         messageEntities = messageEntities?.filter { $0.type != .BotCommand }
                         entities = entities?.filter { $0.type != .BotCommand }
                     }
@@ -634,6 +652,9 @@ public class ChatMessageTextBubbleContentNode: ChatMessageBubbleContentNode {
                         sourceText: originalSourceText,
                         sourceEntities: originalSourceEntities,
                         panguEnabled: panguEnabled,
+                        hasBots: hasBots,
+                        mediaDuration: originalMediaDuration,
+                        isSeekableWebMedia: isSeekableWebMedia,
                         text: rawText,
                         inputEntities: messageEntities,
                         entities: entities,
@@ -940,6 +961,9 @@ public class ChatMessageTextBubbleContentNode: ChatMessageBubbleContentNode {
                     
                     return (boundingSize, { [weak self] animation, synchronousLoads, itemApply in
                         if let strongSelf = self {
+                            // MARK: Regram — detect in-place text edits/trims on an already-rendered bubble so we
+                            // draw synchronously without a 1-frame async blank/stretch flicker.
+                            let rgTextUpdatedInPlace = strongSelf.item != nil && strongSelf.textNode.textNode.isNodeLoaded && strongSelf.textNode.textNode.cachedLayout != nil && strongSelf.textNode.textNode.cachedLayout !== textLayout && !(hasDraft || hadDraft)
                             strongSelf.item = item
                             strongSelf.rgFeaturePanguSourceText = rgFeaturePanguSourceText
                             strongSelf.rgFeaturePanguInsertedUtf16Offsets = rgFeaturePanguInsertedUtf16Offsets
@@ -1013,7 +1037,7 @@ public class ChatMessageTextBubbleContentNode: ChatMessageBubbleContentNode {
                                 cache: item.controllerInteraction.presentationContext.animationCache,
                                 renderer: item.controllerInteraction.presentationContext.animationRenderer,
                                 placeholderColor: messageTheme.mediaPlaceholderColor,
-                                attemptSynchronous: synchronousLoads,
+                                attemptSynchronous: synchronousLoads || rgTextUpdatedInPlace,
                                 textColor: messageTheme.primaryTextColor,
                                 spoilerEffectColor: messageTheme.secondaryTextColor,
                                 applyArguments: InteractiveTextNode.ApplyArguments(
@@ -1025,7 +1049,7 @@ public class ChatMessageTextBubbleContentNode: ChatMessageBubbleContentNode {
                                     // A streamed reply grows with every draft, and the reveal brings each new glyph in
                                     // itself: a cross-fade from the old text would put two copies of the same text at
                                     // partial opacity on screen, so the whole message dims once per update.
-                                    crossfadeContents: (hasDraft || hadDraft || strongSelf.textRevealController != nil) ? nil : { [weak strongSelf] sourceView in
+                                    crossfadeContents: (hasDraft || hadDraft || strongSelf.textRevealController != nil || (rgTextUpdatedInPlace && !animation.isAnimated)) ? nil : { [weak strongSelf] sourceView in
                                         guard let strongSelf else {
                                             return
                                         }
@@ -1044,6 +1068,9 @@ public class ChatMessageTextBubbleContentNode: ChatMessageBubbleContentNode {
                             ))
                             animation.animator.updatePosition(layer: strongSelf.textNode.textNode.layer, position: realTextFrame.center, completion: nil)
                             animation.animator.updateBounds(layer: strongSelf.textNode.textNode.layer, bounds: CGRect(origin: CGPoint(), size: realTextFrame.size), completion: nil)
+                            if rgTextUpdatedInPlace { // MARK: Regram
+                                strongSelf.textNode.textNode.recursivelyEnsureDisplaySynchronously(true)
+                            }
                             
                             
                             switch strongSelf.visibility {

@@ -125,6 +125,14 @@ public func rgAdOriginalRange(_ message: Message, range: NSRange) -> NSRange? {
 /// Expensive matching and file access run off the rendering thread. UI reads only prepared values.
 public final class RGAdFilterSession {
     public enum Scope: Hashable { case history, pinned, historyView(UUID), pinnedView(UUID), chatList(UUID) }
+    // MARK: Regram — distinguish inference progress from real rule/correction changes so chat-list
+    // pipelines and unrelated chats are never torn down when another scope finishes classification.
+    public static let adInferenceOnlyUserInfoKey = "rgAdInferenceOnly"
+    public static let adScopeUserInfoKey = "rgAdScope"
+    private struct ContentSignature: Equatable {
+        let input: RGAdInput
+        let mediaIdentity: String
+    }
     private static let registryLock = NSLock()
     private final class WeakSession {
         weak var value: RGAdFilterSession?
@@ -148,13 +156,17 @@ public final class RGAdFilterSession {
     private let lock = NSLock()
     private let store: RGAdSampleStore
     private var knowledge = RGAdPolicy.Knowledge()
+    private var knowledgeSnapshot = RGAdPolicy.Knowledge() // MARK: Regram — lock-protected read-only snapshots for prepareReadySync.
     private var lastBatches: [Scope: [MessageId: RGAdInput]] = [:]
     private var lastMedia: [Scope: [MessageId: String]] = [:]
-    private var requestedVersions: [Scope: [MessageId: UInt32]] = [:]
+    private var requestedSignatures: [Scope: [MessageId: ContentSignature]] = [:]
     private var requestGenerations: [Scope: UInt64] = [:]
     private var salt = ""
+    private var saltSnapshot = ""
     private var enabled = false
     private var enabledSnapshot = false
+    private var snapshotsReady = false
+    private var semanticCacheSnapshot: RGAdSemanticCache?
     public var isEnabled: Bool {
         lock.lock(); defer { lock.unlock() }
         return enabledSnapshot
@@ -205,6 +217,9 @@ public final class RGAdFilterSession {
     private var refreshWork: DispatchWorkItem?
     private var refreshDeadline: TimeInterval = 0
     private var lastRefresh: TimeInterval = 0
+    private var pendingNonInferenceRefresh = false
+    private var pendingBroadcastInference = false
+    private var pendingInferenceScopes = Set<Scope>()
     private var retryNeeded = false
     private var retryScheduled = false
     private var foreground = true
@@ -216,6 +231,9 @@ public final class RGAdFilterSession {
     private var order: [Scope: [MessageId]] = [:]
     private init(path: String) {
         store = RGAdSampleStore(accountDirectory: URL(fileURLWithPath: path))
+        // MARK: Regram — read the lightweight disabled-marker check synchronously so cold-start
+        // chat-list previews never bypass ReSieve before the async reload finishes.
+        enabledSnapshot = (try? store.isEnabled()) ?? false
         queue.async { [weak self] in
             guard let self else { return }
             try? self.reload()
@@ -272,7 +290,7 @@ public final class RGAdFilterSession {
             self.retryScheduled = false
             guard self.retryNeeded, self.foreground, ProcessInfo.processInfo.thermalState.rawValue < 3 else { return }
             self.retryNeeded = false
-            self.changed()
+            self.changed(inferenceOnly: true)
         }
     }
 
@@ -291,6 +309,10 @@ public final class RGAdFilterSession {
         retryNeeded = false
         lock.lock()
         enabledSnapshot = enabled
+        knowledgeSnapshot = self.knowledge
+        saltSnapshot = salt
+        semanticCacheSnapshot = semanticCache
+        snapshotsReady = true
         cacheEpoch &+= 1
         cached.removeAll(); order.removeAll(); sharedCache.removeAll()
         lock.unlock()
@@ -309,9 +331,16 @@ public final class RGAdFilterSession {
     private func flushSemanticCache() {
         if let writer = semanticCache?.takeWriter() { Self.cacheIOQueue.async { writer() } }
     }
-    private func changed(urgent: Bool = false) {
+    private func changed(urgent: Bool = false, inferenceOnly: Bool = false, scopes: Set<Scope>? = nil) {
         // Show a current-chat verdict promptly, while coalescing the remaining batch.
         // Urgent updates can advance an existing timer, never postpone a ready result.
+        if !inferenceOnly {
+            pendingNonInferenceRefresh = true
+        } else if let scopes, !scopes.isEmpty {
+            pendingInferenceScopes.formUnion(scopes)
+        } else {
+            pendingBroadcastInference = true
+        }
         let now = ProcessInfo.processInfo.systemUptime
         let delay = max(0.016, lastRefresh + (urgent ? 0.016 : 0.05) - now)
         let deadline = now + delay
@@ -321,7 +350,23 @@ public final class RGAdFilterSession {
         let work = DispatchWorkItem {
             self.refreshWork = nil
             self.lastRefresh = ProcessInfo.processInfo.systemUptime
-            DispatchQueue.main.async { NotificationCenter.default.post(name: RGSimpleSettings.contentFiltersDidChangeNotification, object: nil) }
+            let isNonInference = self.pendingNonInferenceRefresh
+            let isBroadcast = self.pendingBroadcastInference
+            let targetScopes = self.pendingInferenceScopes
+            self.pendingNonInferenceRefresh = false
+            self.pendingBroadcastInference = false
+            self.pendingInferenceScopes.removeAll()
+            var userInfo: [AnyHashable: Any]?
+            if !isNonInference {
+                if isBroadcast || targetScopes.isEmpty {
+                    userInfo = [Self.adInferenceOnlyUserInfoKey: true]
+                } else {
+                    userInfo = [Self.adInferenceOnlyUserInfoKey: true, Self.adScopeUserInfoKey: targetScopes]
+                }
+            }
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(name: RGSimpleSettings.contentFiltersDidChangeNotification, object: nil, userInfo: userInfo)
+            }
         }
         refreshWork = work
         queue.asyncAfter(deadline: .now() + delay, execute: work)
@@ -358,6 +403,129 @@ public final class RGAdFilterSession {
         prepareMessages(messages, accountPeerId: accountPeerId, scope: scope, replacing: nil, progress: progress, completion: completion)
     }
 
+    // MARK: Regram — resolve cached semantic verdicts and fast deterministic rules in memory
+    // before the first preview frame renders, without touching Core ML, disk I/O, or queue.sync.
+    public func prepareReadySync(_ messages: [Message], accountPeerId: PeerId, scope: Scope, budget: TimeInterval = 0.004) {
+        guard !messages.isEmpty else { return }
+        lock.lock()
+        guard enabledSnapshot, snapshotsReady else { lock.unlock(); return }
+        let epoch = cacheEpoch
+        let knowledge = knowledgeSnapshot
+        let salt = saltSnapshot
+        let semanticCache = semanticCacheSnapshot
+        lock.unlock()
+        let settings = RGSimpleSettings.shared
+        let preferences = settings.chatPreferencesSnapshot
+        let revealed = settings.temporarilyVisiblePeerIds(accountId: accountPeerId.toInt64())
+        let deadline = ProcessInfo.processInfo.systemUptime + budget
+        var groups: [PeerId: String] = [:]
+        var toRecord: [(Message, RGAdInput, String, RGAdProjection)] = []
+        for message in messages.prefix(capacity(scope)) {
+            if ProcessInfo.processInfo.systemUptime >= deadline { break }
+            guard canProject(message, accountPeerId: accountPeerId, preferences: preferences, revealedPeerIds: revealed) else { continue }
+            if prepared(message, scope: scope)?.completed == true { continue }
+            let input = rgAdInput(message)
+            let mediaIdentity = rgAdMediaIdentity(message)
+            lock.lock()
+            let existingScoped = cached[scope]?[message.id]
+            let existingShared = sharedCache[message.id]
+            if let done = [existingScoped, existingShared].compactMap({ $0 }).first(where: { $0.completed && $0.input == input && $0.mediaIdentity == mediaIdentity }) {
+                if cacheEpoch == epoch && existingScoped !== done {
+                    if cached[scope]?[message.id] == nil {
+                        if order[scope, default: []].count >= capacity(scope) + 128, let evicted = order[scope]?.removeFirst() { cached[scope]?.removeValue(forKey: evicted) }
+                        order[scope, default: []].append(message.id)
+                    }
+                    cached[scope, default: [:]][message.id] = done
+                }
+                lock.unlock()
+                continue
+            }
+            lock.unlock()
+            let group: String
+            if let existing = groups[message.id.peerId] { group = existing }
+            else {
+                group = RGAdSampleStore.sourceGroup(salt: salt, peerId: message.id.peerId.toInt64())
+                groups[message.id.peerId] = group
+            }
+            let sampleId = knowledge.requiresSnapshot(for: input, sourceGroup: group)
+                ? try? RGAdSampleStore.sampleId(input: input, salt: salt, messageKey: rgAdSampleKey(message), mediaIdentity: mediaIdentity) : nil
+            let preservesMedia = knowledge.preservesMedia(input, sourceGroup: group, sampleId: sampleId)
+            do {
+                let initial = try knowledge.prepare(input, sourceGroup: group, sampleId: sampleId)
+                let resolved: RGAdProjection?
+                let completed: Bool
+                let shouldRecord: Bool
+                if initial.isFinal {
+                    resolved = initial.projection
+                    completed = true
+                    shouldRecord = true
+                } else if let semantic = semanticCache?.inMemoryResult(for: semanticCache?.key(for: input), input: input) {
+                    resolved = try knowledge.project(input, sourceGroup: group, semantic: semantic, sampleId: sampleId)
+                    completed = true
+                    shouldRecord = false
+                } else if initial.projection.disposition != .keep {
+                    resolved = initial.projection
+                    completed = false
+                    shouldRecord = false
+                } else {
+                    continue
+                }
+                let projected = resolved?.disposition == .keep ? nil : resolved
+                guard completed || projected != nil else { continue }
+                lock.lock()
+                guard cacheEpoch == epoch else { lock.unlock(); return }
+                let old = cached[scope]?[message.id]
+                let shared = sharedCache[message.id]
+                if let old, old.input == input, old.mediaIdentity == mediaIdentity, old.projection == projected,
+                   old.completed == completed, old.preservesMedia == preservesMedia {
+                    lock.unlock()
+                    continue
+                }
+                if !completed, let old, old.completed, old.input == input, old.mediaIdentity == mediaIdentity {
+                    lock.unlock()
+                    continue
+                }
+                let nextRevision = resolveRevisionLocked(input: input, mediaIdentity: mediaIdentity, projection: projected, old: old, shared: shared)
+                let value = Cached(input: input, mediaIdentity: mediaIdentity, projection: projected, revision: nextRevision,
+                                   preservesMedia: preservesMedia, source: message, completed: completed)
+                if cached[scope]?[message.id] == nil {
+                    if order[scope, default: []].count >= capacity(scope) + 128, let evicted = order[scope]?.removeFirst() { cached[scope]?.removeValue(forKey: evicted) }
+                    order[scope, default: []].append(message.id)
+                }
+                cached[scope, default: [:]][message.id] = value
+                if completed || shared?.completed != true || shared?.input != input || shared?.mediaIdentity != mediaIdentity {
+                    sharedCache.insert(value, for: message.id, cost: value.estimatedMemoryCost)
+                }
+                lock.unlock()
+                if shouldRecord, let projected {
+                    toRecord.append((message, input, mediaIdentity, projected))
+                }
+            } catch {
+                continue
+            }
+        }
+        if !toRecord.isEmpty {
+            queue.async { [weak self] in
+                guard let self, self.cacheEpoch == epoch else { return }
+                for (message, input, mediaIdentity, projected) in toRecord {
+                    guard self.canProject(message, accountPeerId: accountPeerId) else { continue }
+                    try? self.store.recordDetection(input: input, messageKey: rgAdSampleKey(message), mediaKinds: rgAdMediaKinds(message), mediaIdentity: mediaIdentity, projection: projected)
+                }
+            }
+        }
+    }
+
+    private func resolveRevisionLocked(input: RGAdInput, mediaIdentity: String, projection: RGAdProjection?, old: Cached?, shared: Cached?) -> UInt32 {
+        if let old, old.input == input, old.mediaIdentity == mediaIdentity, old.projection == projection {
+            return old.revision
+        }
+        if let shared, shared.input == input, shared.mediaIdentity == mediaIdentity, shared.projection == projection {
+            return shared.revision
+        }
+        revision &+= 1
+        return revision
+    }
+
     private func prepareMessages(_ messages: [Message], accountPeerId: PeerId, scope: Scope, replacing previous: RGAdWorkRequest?, progress: ((MessageId) -> Void)?, completion: (() -> Void)?) -> RGAdWorkRequest {
         let token = RGAdWorkRequest()
         // One loaded reply target per message, one hop only. Do not fetch an unbounded
@@ -377,11 +545,15 @@ public final class RGAdFilterSession {
                 sources.append(rgAdOriginalMessage(target)); replyCount += 1
             }
         }
-        var versions: [MessageId: UInt32] = [:]
-        for message in sources { versions[message.id] = message.stableVersion }
+        var signatures: [MessageId: ContentSignature] = [:]
+        if isEnabled {
+            for message in sources {
+                signatures[message.id] = ContentSignature(input: rgAdInput(message), mediaIdentity: rgAdMediaIdentity(message))
+            }
+        }
         lock.lock()
-        if requestedVersions[scope] != versions {
-            requestedVersions[scope] = versions
+        if requestedSignatures[scope] != signatures {
+            requestedSignatures[scope] = signatures
             requestGenerations[scope] = (requestGenerations[scope] ?? 0) &+ 1
         }
         let generation = requestGenerations[scope] ?? 0
@@ -393,7 +565,13 @@ public final class RGAdFilterSession {
             // Explicit opt-outs and temporary original-message mode must not consume model work.
             let eligible = self.enabled ? sources.filter { self.canProject($0, accountPeerId: accountPeerId) } : []
             var inputs: [MessageId: RGAdInput] = [:], identities: [MessageId: String] = [:]
-            for message in eligible { inputs[message.id] = rgAdInput(message); identities[message.id] = rgAdMediaIdentity(message) }
+            for message in eligible {
+                if let sig = signatures[message.id] {
+                    inputs[message.id] = sig.input; identities[message.id] = sig.mediaIdentity
+                } else {
+                    inputs[message.id] = rgAdInput(message); identities[message.id] = rgAdMediaIdentity(message)
+                }
+            }
             if let batch = self.pending[scope], batch.generation == generation, batch.inputs == inputs, batch.identities == identities {
                 batch.requests.append((token, completion, progress))
                 previous?.cancel()
@@ -542,13 +720,23 @@ public final class RGAdFilterSession {
         // A pending or unavailable model cannot release an unclassified fallback preview.
         guard completed || projected != nil else { return }
         let mediaIdentity = batch.identities[message.id] ?? ""
-        lock.lock(); let old = cached[batch.scope]?[message.id]; lock.unlock()
-        var published = true
+        lock.lock()
+        let old = cached[batch.scope]?[message.id]
+        let shared = sharedCache[message.id]
+        let nextValue: Cached?
         if old?.input != input || old?.mediaIdentity != mediaIdentity || old?.projection != projected
             || old?.completed != completed || old?.preservesMedia != preservesMedia {
-            revision &+= 1
-            let value = Cached(input: input, mediaIdentity: mediaIdentity, projection: projected, revision: revision,
+            // MARK: Regram — keep stableVersion unchanged when semantic completion or another scope
+            // confirms the exact same displayed projection, preventing redundant row redraws/flicker.
+            let nextRevision = resolveRevisionLocked(input: input, mediaIdentity: mediaIdentity, projection: projected, old: old, shared: shared)
+            nextValue = Cached(input: input, mediaIdentity: mediaIdentity, projection: projected, revision: nextRevision,
                                preservesMedia: preservesMedia, source: message, completed: completed)
+        } else {
+            nextValue = nil
+        }
+        lock.unlock()
+        var published = true
+        if let value = nextValue {
             published = publish(value, message: message, batch: batch)
         }
         if record, published, let projected {
@@ -569,26 +757,33 @@ public final class RGAdFilterSession {
         lock.lock()
         guard cacheEpoch == batch.epoch, requestGenerations[scope] == batch.generation else { lock.unlock(); return false }
         let old = cached[scope]?[message.id]
+        let existingShared = sharedCache[message.id]
         if cached[scope]?[message.id] == nil {
             if order[scope, default: []].count >= capacity(scope) + 128, let evicted = order[scope]?.removeFirst() { cached[scope]?.removeValue(forKey: evicted) }
             order[scope, default: []].append(message.id)
         }
         cached[scope, default: [:]][message.id] = value
-        sharedCache.insert(value, for: message.id, cost: memoryCost)
-        let impactsNonChatList: Bool
+        if value.completed || existingShared?.completed != true || existingShared?.input != value.input || existingShared?.mediaIdentity != value.mediaIdentity {
+            sharedCache.insert(value, for: message.id, cost: memoryCost)
+        }
+        let visualChanged = old?.input != value.input || old?.mediaIdentity != value.mediaIdentity || old?.projection != value.projection || old?.preservesMedia != value.preservesMedia
+        var impactedScopes = Set<Scope>()
         if case .chatList = scope {
-            impactsNonChatList = requestedVersions.contains { key, versions in
-                if case .chatList = key { return false }
-                return versions[message.id] != nil
-            }
         } else {
-            impactsNonChatList = true
+            impactedScopes.insert(scope)
+        }
+        for (key, signatures) in requestedSignatures {
+            if case .chatList = key { continue }
+            if signatures[message.id] != nil {
+                impactedScopes.insert(key)
+            }
         }
         lock.unlock()
         // MARK: Regram — chat-list progress is delivered directly via scoped progress callbacks;
-        // posting the global notification tears down active chat-list preview work and restarts batches.
-        if old !== value && (old?.projection != nil || value.projection != nil) && impactsNonChatList {
-            changed(urgent: priority(scope) == 2 || batch.cursor <= 1)
+        // tag inference refreshes with their impacted scopes so chat-list pipelines and unrelated
+        // chats are never torn down when another scope finishes classification.
+        if old !== value && visualChanged && (old?.projection != nil || value.projection != nil) && !impactedScopes.isEmpty {
+            changed(urgent: priority(scope) == 2 || batch.cursor <= 1, inferenceOnly: true, scopes: impactedScopes)
         }
         if old !== value {
             for (token, _, progress) in batch.requests where !token.isCancelled { progress?(message.id) }
@@ -609,11 +804,16 @@ public final class RGAdFilterSession {
             order[batch.scope] = order[batch.scope]?.filter { batch.inputs[$0] != nil }
             lock.unlock()
             let hidden = hiddenMessageIds(in: batch.messages, accountPeerId: batch.account, scope: batch.scope)
-            if hidden != batch.previousHidden {
+            let newlyHidden = hidden.subtracting(batch.previousHidden)
+            let hasAlbumInheritedHide = newlyHidden.contains { id in
+                guard let message = batch.messages.first(where: { $0.id == id }) else { return false }
+                return !shouldHide(message, accountPeerId: batch.account, scope: batch.scope)
+            }
+            if hasAlbumInheritedHide || !batch.previousHidden.subtracting(hidden).isEmpty {
                 if case .chatList = batch.scope {
                     // Chat-list consumers observe completion/progress directly; avoid global teardown.
                 } else {
-                    changed(urgent: priority(batch.scope) > 0)
+                    changed(urgent: priority(batch.scope) > 0, inferenceOnly: true, scopes: [batch.scope])
                 }
             }
             for message in batch.messages where hidden.contains(message.id) && !shouldHide(message, accountPeerId: batch.account, scope: batch.scope) {
@@ -629,7 +829,7 @@ public final class RGAdFilterSession {
     public func release(scope: Scope) {
         // Invalidate immediately, including a currently executing slice. Do not let its next
         // queued step repopulate a released list's cache.
-        lock.lock(); requestedVersions.removeValue(forKey: scope); requestGenerations.removeValue(forKey: scope); lock.unlock()
+        lock.lock(); requestedSignatures.removeValue(forKey: scope); requestGenerations.removeValue(forKey: scope); lock.unlock()
         queue.async {
             self.lastBatches.removeValue(forKey: scope); self.lastMedia.removeValue(forKey: scope)
             self.pending.removeValue(forKey: scope)

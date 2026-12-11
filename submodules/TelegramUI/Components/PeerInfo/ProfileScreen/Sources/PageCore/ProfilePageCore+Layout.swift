@@ -9,6 +9,7 @@ import AccountContext
 import CoreList
 import ProfileModel
 import ProfileMotion
+import RGLocalGifts // MARK: Regram
 
 /// The header's layout input: what `layOutPage` computed before its header steps (the band, the snapshot, the look) and
 /// what only the host knows (its cards' heights, the title row's keys).
@@ -107,7 +108,9 @@ extension ProfilePageCore {
         }
         var balanceAmount: String?
         let balanceTitle = strings.Wallet_Send_Balance("").string.trimmingCharacters(in: .whitespacesAndNewlines)
-        if profileShowsWalletBalance(balanceNano: snapshot.walletBalanceNano), let balance = snapshot.walletBalanceNano {
+        // MARK: Regram — show local TON profile card pill on My Profile v2 even below 0.1 TON (matching PeerInfoHeaderNode:724).
+        let rgShowsLocalWallet = page.headerPeer.map { rgLocalWalletEnabled(context: context, peerId: $0.id) } ?? false
+        if (profileShowsWalletBalance(balanceNano: snapshot.walletBalanceNano) || rgShowsLocalWallet), let balance = snapshot.walletBalanceNano {
             let amount = formatTonAmountText(balance, dateTimeFormat: dateTimeFormat, maxDecimalPositions: 2)
             balanceAmount = amount
             input.balancePillSize = ProfileHeaderPillView.measure(ProfileHeaderView.balanceContent(title: balanceTitle, amount: amount, decimalSeparator: dateTimeFormat.decimalSeparator, color: .white, iconColor: .white), style: ProfileHeaderPillView.balanceStyle)
@@ -133,7 +136,9 @@ extension ProfilePageCore {
             colors = ProfileHeaderView.Colors(name: .white, status: UIColor(status.color, alpha: status.alpha), premiumBadge: .white, levelBackground: .white, levelForeground: UIColor(gradient.color(atY: levelY)), pillFill: UIColor(white: 1.0, alpha: 0.2), pillText: .white, pillIcon: UIColor(white: 1.0, alpha: 0.3), pillGlass: .glass(tint: UIColor(gradient.color(atY: layout.statusBadgeFrame?.midY ?? layout.statusCenterY)).withAlphaComponent(0.55), isDark: theme.overallDarkAppearance))
             ink = .white
         } else {
-            colors = ProfileHeaderView.Colors(name: theme.list.itemPrimaryTextColor, status: theme.list.itemSecondaryTextColor, premiumBadge: theme.list.itemAccentColor, levelBackground: theme.list.itemCheckColors.fillColor, levelForeground: theme.list.itemCheckColors.foregroundColor, pillFill: theme.list.itemBlocksBackgroundColor, pillText: theme.list.itemPrimaryTextColor, pillIcon: theme.list.itemAccentColor, pillGlass: .glass(tint: nil, isDark: theme.overallDarkAppearance))
+            // MARK: Regram — render negative Star Ratings in red matching Profile v1.
+            let levelBackground = (snapshot.level ?? 0) < 0 ? UIColor(rgb: 0xFF3B30) : theme.list.itemCheckColors.fillColor
+            colors = ProfileHeaderView.Colors(name: theme.list.itemPrimaryTextColor, status: theme.list.itemSecondaryTextColor, premiumBadge: theme.list.itemAccentColor, levelBackground: levelBackground, levelForeground: theme.list.itemCheckColors.foregroundColor, pillFill: theme.list.itemBlocksBackgroundColor, pillText: theme.list.itemPrimaryTextColor, pillIcon: theme.list.itemAccentColor, pillGlass: .glass(tint: nil, isDark: theme.overallDarkAppearance))
             ink = theme.list.itemPrimaryTextColor
         }
         if self.photoOpensIntoStandardPage ? (self.isPhotoExpanded || self.isOverPhoto) : self.isOverPhoto {

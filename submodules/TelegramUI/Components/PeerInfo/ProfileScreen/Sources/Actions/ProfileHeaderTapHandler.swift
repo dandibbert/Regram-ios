@@ -10,6 +10,12 @@ import ProfileLevelInfoScreen
 import ProfileModel
 import PeerWalletScreen
 import WalletSendScreen
+import WalletContext // MARK: Regram
+import UndoUI // MARK: Regram
+import RGLocalGifts // MARK: Regram
+import RGSimpleSettings // MARK: Regram
+import RGCommonGroupMessagesUI // MARK: Regram
+import RGJoinedChatFolderPicker // MARK: Regram
 
 /// The header's taps (report I §6): the level badge's sheet, the name badge's Premium intro (an emoji status's with its
 /// pack) and a collectible status's gift. Ported from today's header actions, `displayPremiumIntro` and
@@ -43,6 +49,17 @@ final class ProfileHeaderTapHandler: ProfileActionHandler {
             self.openPremiumIntro(emojiStatusFileId: emojiStatusFileId, overPhoto: overPhoto, sourceView: sourceView)
         case let .openUniqueGift(slug):
             self.openUniqueGift(slug: slug)
+        case .rgCommonGroupMessages: // MARK: Regram
+            if let peer = self.environment.data?.peer, peer.id.namespace == Namespaces.Peer.CloudUser, peer.id != self.environment.context.account.peerId,
+               let page = rgCommonGroupMessagesController(context: self.environment.context, author: peer) {
+                self.environment.push(page)
+            }
+        case .rgAddToFolder: // MARK: Regram
+            if let chatPeer = self.environment.data?.peer {
+                rgPresentChatFolderPicker(context: self.environment.context, peerId: chatPeer.id, present: { [weak environment = self.environment] controller in
+                    environment?.viewController?.present(controller, in: .window(.root))
+                })
+            }
         default:
             return false
         }
@@ -58,7 +75,7 @@ final class ProfileHeaderTapHandler: ProfileActionHandler {
         environment.push(environment.context.sharedContext.makePremiumPrivacyControllerController(context: environment.context, subject: .presence, peerId: peer.id))
     }
 
-    /// Balance: the user's wallet, animating in from the pill; its Send opens the wallet's send screen, as today's.
+    /// Balance: the user's wallet, animating in from the pill; own profile opens WalletScreen (today's PeerInfoScreen:1731-1738), others open Send.
     private func openWallet(sourceView: UIView?) {
         let environment = self.environment
         let context = environment.context
@@ -67,7 +84,41 @@ final class ProfileHeaderTapHandler: ProfileActionHandler {
         }
         let card = (environment.data?.cachedData as? CachedUserData)?.walletCard
         let screen = PeerWalletScreen(context: context, updatedPresentationData: environment.updatedPresentationData, peer: peer, card: card, sourceView: sourceView, sendMoney: { [weak environment] peerWalletScreen in
-            guard let environment, let walletContext = context.walletContext else {
+            guard let environment else {
+                return
+            }
+            // MARK: Regram — own profile balance pill opens the user's wallet, not WalletSendScreen(peer: self).
+            if peer.id == context.account.peerId {
+                guard context.walletContext != nil else {
+                    environment.present(UndoOverlayController(presentationData: environment.presentationData, content: .info(title: nil, text: environment.presentationData.strings.Wallet_Unavailable, timeout: nil, customUndoText: nil), action: { _ in return false }), in: .window(.root))
+                    return
+                }
+                if WalletConfiguration.with(appConfiguration: context.currentAppConfiguration.with { $0 }).isAvailable {
+                    peerWalletScreen.openScreen(context.sharedContext.makeWalletScreen(context: context))
+                    return
+                }
+                let _ = (context.engine.accountData.refreshedAppConfiguration()
+                |> map(Optional.init)
+                |> timeout(5.0, queue: Queue.mainQueue(), alternate: .single(nil))
+                |> deliverOnMainQueue).start(next: { [weak environment, weak peerWalletScreen] appConfiguration in
+                    guard let environment else {
+                        return
+                    }
+                    if let appConfiguration, WalletConfiguration.with(appConfiguration: appConfiguration).isAvailable, context.walletContext != nil {
+                        let _ = context.currentAppConfiguration.swap(appConfiguration)
+                        let walletScreen = context.sharedContext.makeWalletScreen(context: context)
+                        if let peerWalletScreen {
+                            peerWalletScreen.openScreen(walletScreen)
+                        } else {
+                            environment.push(walletScreen)
+                        }
+                    } else {
+                        environment.present(UndoOverlayController(presentationData: environment.presentationData, content: .info(title: nil, text: environment.presentationData.strings.Wallet_Unavailable, timeout: nil, customUndoText: nil), action: { _ in return false }), in: .window(.root))
+                    }
+                })
+                return
+            }
+            guard let walletContext = context.walletContext else {
                 return
             }
             let sendController = WalletSendScreen(context: context, updatedPresentationData: environment.updatedPresentationData, useDefaultAccent: false, peer: peer, walletContext: walletContext, allowOpenRecipientChat: false, completed: { [weak environment] in
@@ -152,7 +203,7 @@ final class ProfileHeaderTapHandler: ProfileActionHandler {
         }
         if let profileGifts = environment.data?.profileGiftsContext, let state = profileGifts.currentState {
             for gift in state.gifts {
-                guard case let .unique(uniqueGift) = gift.gift, uniqueGift.slug == slug else {
+                guard case let .unique(uniqueGift) = gift.gift, !slug.isEmpty, uniqueGift.slug == slug else {
                     continue
                 }
                 let giftController = GiftViewScreen(
@@ -190,6 +241,34 @@ final class ProfileHeaderTapHandler: ProfileActionHandler {
                 environment.push(giftController)
                 return
             }
+        }
+        // MARK: Regram — open local collectible gifts directly instead of navigating to a broken https://t.me/nft/ URL.
+        if slug.isEmpty {
+            if peerId == context.account.peerId, rgLocalGiftsEnabled(context: context),
+               case let .starGift(giftId, _, _, _, _, _, _, _, _) = (environment.data?.savedMessagesPeer ?? environment.data?.peer)?.emojiStatus?.content {
+                let state = RGLocalGiftsStore.shared.state(account: rgLocalGiftsAccount(context))
+                for purchase in state.purchases {
+                    if let gift = rgLocalGift(context: context, purchase: purchase), case let .unique(uniqueGift) = gift, uniqueGift.id == giftId {
+                        let profileGift = rgLocalProfileGift(gift: gift, purchase: purchase)
+                        let giftController = GiftViewScreen(
+                            context: context,
+                            subject: .profileGift(peerId, profileGift),
+                            profileGiftsContext: environment.data?.profileGiftsContext,
+                            shareStory: { [weak environment] uniqueGift in
+                                guard let environment, let controller = environment.viewController else {
+                                    return
+                                }
+                                Queue.mainQueue().after(0.15) {
+                                    controller.push(context.sharedContext.makeStorySharingScreen(context: context, subject: .gift(uniqueGift), parentController: controller))
+                                }
+                            }
+                        )
+                        environment.push(giftController)
+                        return
+                    }
+                }
+            }
+            return
         }
         context.sharedContext.openExternalUrl(context: context, urlContext: .generic, url: "https://t.me/nft/\(slug)", forceExternal: false, presentationData: environment.presentationData, navigationController: environment.navigationController, dismissInput: { [weak environment] in
             environment?.viewController?.view.endEditing(true)

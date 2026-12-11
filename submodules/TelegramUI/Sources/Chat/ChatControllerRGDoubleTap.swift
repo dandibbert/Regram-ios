@@ -38,18 +38,34 @@ extension ChatControllerImpl {
                 controllerInteraction.setupReply(message.id)
             }
         case .repeatMessage:
-            guard let peerId = self.chatLocation.peerId, message.id.namespace == Namespaces.Message.Cloud, canSendMessagesToChat(self.presentationInterfaceState), !message.isCopyProtected() else {
+            guard let peerId = self.chatLocation.peerId, message.id.namespace == Namespaces.Message.Cloud, canSendMessagesToChat(self.presentationInterfaceState), !message.isCopyProtected(), !self.presentationInterfaceState.copyProtectionEnabled else {
                 return
             }
             // Local content-saving overrides cannot change the server's forwarding permission.
             if message.flags.contains(.CopyProtected) { return }
             if let channel = message.peers[message.id.peerId] as? TelegramChannel, channel.flags.contains(.copyProtectionEnabled) { return }
             if let group = message.peers[message.id.peerId] as? TelegramGroup, group.flags.contains(.copyProtectionEnabled) { return }
-            rgSendRepeatForward(context: self.context, peerId: peerId, threadId: threadId, messageIds: [message.id], enqueued: { [weak self] in
-                self?.rgScrollAfterRepeat(peerId: peerId, threadId: threadId)
-            })
+            let sendRepeat = { [weak self] in
+                guard let self else { return }
+                rgSendRepeatForward(context: self.context, peerId: peerId, threadId: threadId, messageIds: [message.id], enqueued: { [weak self] in
+                    self?.rgScrollAfterRepeat(peerId: peerId, threadId: threadId)
+                })
+            }
+            // MARK: Regram — 1-on-1 private chat copy protection also blocks server-side forwarding when allowSavingProtectedContent is on.
+            if message.id.peerId.namespace == Namespaces.Peer.CloudUser && RGSimpleSettings.shared.allowSavingProtectedContent {
+                let _ = (self.context.engine.data.get(
+                    TelegramEngine.EngineData.Item.Peer.CopyProtectionEnabled(id: message.id.peerId),
+                    TelegramEngine.EngineData.Item.Peer.MyCopyProtectionEnabled(id: message.id.peerId)
+                )
+                |> deliverOnMainQueue).startStandalone(next: { copyProtectionEnabled, myCopyProtectionEnabled in
+                    guard !copyProtectionEnabled && !myCopyProtectionEnabled else { return }
+                    sendRepeat()
+                })
+            } else {
+                sendRepeat()
+            }
         case .repeatWithoutQuote:
-            guard let peerId = self.chatLocation.peerId, canSendMessagesToChat(self.presentationInterfaceState), let items = rgRepeatCopyItems([message]) else {
+            guard let peerId = self.chatLocation.peerId, canSendMessagesToChat(self.presentationInterfaceState), !self.presentationInterfaceState.copyProtectionEnabled, !message.isCopyProtected(), let items = rgRepeatCopyItems([message]) else {
                 return
             }
             rgSendRepeatCopy(context: self.context, peerId: peerId, threadId: threadId, items: items, enqueued: { [weak self] in
@@ -64,25 +80,12 @@ extension ChatControllerImpl {
             }
             let isCopyProtected = self.presentationInterfaceState.copyProtectionEnabled || message.isCopyProtected()
             if let rich = message.attributes.first(where: { $0 is RichTextMessageAttribute }) as? RichTextMessageAttribute {
-                self.chatDisplayNode.dismissInput()
-                Task { @MainActor [weak self] in
-                    guard let self else { return }
-                    let resolved: RichTextMessageAttribute?
-                    if (rich.fullInstantPage ?? rich.instantPage).isComplete { resolved = rich }
-                    else { resolved = await (self.context.engine.messages.requestFullRichText(id: message.id) |> take(1) |> timeout(20, queue: .mainQueue(), alternate: .single(nil))).get() }
-                    guard let resolved, (resolved.fullInstantPage ?? resolved.instantPage).isComplete else {
-                        self.controllerInteraction?.displayUndo(.info(title: nil, text: self.presentationData.strings.Login_UnknownError, timeout: nil, customUndoText: nil))
-                        return
-                    }
-                    self.push(await TextProcessingScreen(context: self.context, sourceMessageId: message.id,
-                        mode: .translate(fromLanguage: nil, applyResult: nil),
-                        inputText: .rich(instantPage: resolved.fullInstantPage ?? resolved.instantPage),
-                        copyResult: isCopyProtected ? nil : { storeComposedRichMessageInPasteboard($0) },
-                        translateChat: { [weak self] language in
-                            self?.interfaceInteraction?.changeTranslationLanguage(language)
-                            self?.interfaceInteraction?.toggleTranslation(.translated)
-                        }))
-                }
+                self.openTranslateScreen(
+                    inputText: .rich(instantPage: rich.fullInstantPage ?? rich.instantPage),
+                    canCopy: !isCopyProtected,
+                    richMessageId: message.id,
+                    sourceMessageId: message.id
+                )
                 return
             }
             self.controllerInteraction?.performTextSelectionAction(message, !isCopyProtected, NSAttributedString(string: message.text), message.textEntitiesAttribute?.entities, .translate)

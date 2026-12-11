@@ -316,9 +316,13 @@
 "AntiRevoke.PerChat.Title" = "防撤回";
 "AntiRevoke.PerChat.Notice" = "开启后，此对话中被撤回的消息会保留下来，并标记为已删除。";
 "AntiRevoke.PerChat.AllChats" = "已对所有对话开启防撤回，可在 Reza Pro →「防删除与限制解除」中更改。";
+"AntiRevoke.PerChat.AllChatsNotice" = "已开启全局防撤回，关闭此开关可仅对此对话停用防撤回。";
 "AntiRevoke.Chats.Title" = "防撤回的对话";
 "AntiRevoke.Chats.Notice" = "这些对话中被撤回的消息会保留下来，并标记为已删除。左滑可移除，点击可查看资料。";
 "AntiRevoke.Chats.Empty" = "还没有添加任何对话。打开对话的资料页，开启「防撤回」即可。";
+"AntiRevoke.ExcludedChats.Title" = "停用防撤回的对话";
+"AntiRevoke.ExcludedChats.Notice" = "全局防撤回已开启，但这些对话已单独关闭防撤回。左滑可恢复防撤回，点击可查看资料。";
+"AntiRevoke.ExcludedChats.Empty" = "还没有排除任何对话。打开对话的资料页，关闭「防撤回」即可单独停用。";
 
 // MARK: Regram — default playback quality.
 "Settings.DefaultVideoQuality" = "默认视频画质";
@@ -762,6 +766,8 @@
 "RG.BottomBarLayout" = "底栏布局";
 "RG.BottomBarLayout.TopBar" = "顶栏";
 "RG.BottomBarLayout.TopSearch" = "顶部搜索";
+"RG.BottomBarLayout.HideNews" = "隐藏新闻页";
+"RG.BottomBarLayout.HideNewsFooter" = "新闻页只在 Telegram 向你的账号开放时出现（需要会员时以真实会员为准，本地会员不算）。隐藏后，底栏恢复显示「联系人」。";
 "RG.BottomBarLayout.BottomSearch" = "底栏搜索";
 "RG.BottomBarLayout.TopSearchHint.visible" = "顶部搜索已显示，可在下方状态中关闭";
 "RG.BottomBarLayout.TopSearchHint.hidden" = "顶部搜索已隐藏，可在下方状态中开启";
@@ -790,7 +796,7 @@
 "RG.BottomBarLayout.Alignment.center" = "整体居中";
 "RG.BottomBarLayout.Alignment.disabled" = "占满时不适用";
 "RG.BottomBarLayout.Reset" = "重置底栏布局";
-"RG.BottomBarLayout.Footer" = "在预览区拖动导航按钮调整顺序。聊天和设置必须保留。搜索在底栏项目中开启，原生搜索按钮打开当前页面的搜索；顶部搜索可单独关闭。搜索开启时，独立导航按钮暂时并入标签栏。自动宽度跟随可见项目数量，关闭后可手动调整宽度。";
+"RG.BottomBarLayout.Footer" = "可隐藏整个底栏、聊天列表顶部搜索栏，以及底栏中的「联系人」和「通话」标签；「聊天」和「设置」始终保留。自动宽度会随可见项目数量自动调整，关闭后可手动调节底栏宽度。";
 "RG.BottomBarLayout.Item.contacts" = "联系人";
 "RG.BottomBarLayout.Item.calls" = "通话";
 "RG.BottomBarLayout.Item.chats" = "聊天";
@@ -959,6 +965,7 @@
 "Summary.RangeFailed" = "消息获取未完成，请检查连接后重试。";
 "Summary.RangeEmpty" = "该时段没有可用文字，或暂时无法获取消息。";
 "Summary.RangeTooLarge" = "该时段文字超过上限（2 MB 或 5000 条消息），请缩小时段后重新获取。不会自动截断后上传。";
+"Summary.ProtectedChat" = "受保护聊天的内容不会发送到总结接口。";
 "Summary.ChunkLimit" = "单批大小上限";
 "Summary.ChunkLimitNotice" = "超过单批上限时，将按消息边界自动拆分为多批依次总结，最后合并成一份总摘要（总计最高支持 2 MB）。调大单批上限可减少请求次数，但需要更大的模型上下文。";
 "Summary.BatchPlanSingle" = "文本大小：约 %d KB（单次请求）";
@@ -1224,7 +1231,7 @@
 "Settings.Editor.messageFilter.Description" = "关键词、正则与会话范围";
 "Settings.Editor.networkPolicy.Description" = "DNS 解析、IP 策略与代理连接";
 "Settings.Editor.diagnostics.Description" = "数据中心连接、解析与传输诊断";
-"Settings.Editor.bottomBarLayout.Description" = "显示项目、顺序、标签、高度和宽度";
+"Settings.Editor.bottomBarLayout.Description" = "隐藏底栏、顶部搜索、可选标签和宽度";
 "Settings.Editor.llmTranslationSettings.Description" = "接口地址、模型、密钥与提示词";
 "Settings.Editor.contextMenuOrder.Description" = "显示项目、拖动排序与分组";
 
@@ -1413,7 +1420,7 @@
 "AdSamples.Enabled" = "ReSieve";
 "AdSamples.AutomaticNotice" = "ReSieve 识别中文广告文字和按钮，保留正常内容；判定为整条推广时，连同附带媒体隐藏。消息不会上传。频道和群聊资料页可单独关闭。";
 "AdSamples.Records" = "过滤记录与纠错";
-"AdSamples.LibraryNotice" = "自动命中的广告会记录为“待确认”，重复浏览不重复收集。长按漏判消息，选择“标记广告 / 纠正过滤”可手动添加；打开记录可核对原文、片段和按钮，左滑删除。";
+"AdSamples.LibraryNotice" = "自动命中的广告会记录为“待确认”，重复浏览不重复收集。长按漏判消息，选择“标记广告 / 纠正过滤”可手动添加；打开记录可核对原文、片段和按钮。左滑删除单条，点“选择”可批量删除。";
 "AdSamples.LocalNotice" = "记录按账号保存在本机，不进入系统备份，也不自动上传。最多保留 10,000 条，满后暂停收集；可导出并删除旧记录。公共模型改进随应用更新分发。";
 "AdSamples.Normal" = "正常";
 "AdSamples.Ad" = "广告";
@@ -1459,6 +1466,14 @@
 "AdSamples.ExportTraining" = "导出已确认训练集";
 
 "AdSamples.ExportTrainingNotice" = "只导出已由你确认、且没有“待定”标注的记录。包含原文、链接和按钮，不含媒体文件，不会自动上传。";
+"AdSamples.DeleteSelected" = "删除所选（%@）";
+"AdSamples.DeleteAll" = "删除全部记录";
+"AdSamples.PerChat.DeleteAll" = "删除本会话的全部记录";
+"AdSamples.DeleteSelectedConfirm" = "删除所选的 %@ 条记录？其中已确认的纠错将不再生效。此操作无法撤销。";
+"AdSamples.DeleteAllConfirm" = "删除当前账号的全部 ReSieve 记录？已确认的纠错将不再生效，相同片段会重新由模型判断。此操作无法撤销。";
+"AdSamples.PerChat.DeleteAllConfirm" = "删除本会话的全部 ReSieve 记录？本会话已确认的纠错将不再生效，相同片段会重新由模型判断。此操作无法撤销。";
+"AdSamples.DeleteRecord" = "删除这条记录";
+"AdSamples.DeleteRecordConfirm" = "删除这条记录？如果它已确认，对应的纠错将不再生效。此操作无法撤销。";
 
 "AdSamples.RecordingPaused" = "部分广告未能保存。请检查存储空间，或导出并删除部分旧记录后继续浏览。";
 

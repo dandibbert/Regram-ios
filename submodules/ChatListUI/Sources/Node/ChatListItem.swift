@@ -5137,6 +5137,8 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                     }
                                   
                     let _ = measureApply()
+                    // MARK: Regram — detect in-place date change before dateApply mutates cachedLayout.
+                    let rgDateUpdatedInPlace = currentItem != nil && strongSelf.dateNode.isNodeLoaded && strongSelf.dateNode.cachedLayout != nil && strongSelf.dateNode.cachedLayout !== dateLayout
                     let _ = dateApply()
                     let dateTwin = dateTwinApply?()
                     strongSelf.dateTint.apply(node: strongSelf.dateNode, twin: dateTwin, twinTextNode: dateTwin, enabled: item.tintsText, tint: tintedDate.tint, size: dateLayout.size, transition: tintTransition)
@@ -5154,12 +5156,16 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                         }
                     }
                     
+                    // MARK: Regram — detect in-place preview text/author changes on an already-rendered row
+                    // so we draw synchronously and avoid a 1-frame async stretch/blank flicker.
+                    let rgTextUpdatedInPlace = currentItem != nil && strongSelf.textNode.textNode.isNodeLoaded && strongSelf.textNode.textNode.cachedLayout != nil && strongSelf.textNode.textNode.cachedLayout !== textLayout
+
                     let _ = textApply(TextNodeWithEntities.Arguments(
                         context: item.context,
                         cache: item.interaction.animationCache,
                         renderer: item.interaction.animationRenderer,
                         placeholderColor: item.presentationData.theme.list.mediaPlaceholderColor,
-                        attemptSynchronous: synchronousLoads,
+                        attemptSynchronous: synchronousLoads || rgTextUpdatedInPlace,
                         // `tintsText`: a template custom emoji's colour (the text's, `TextNode.embeddedItemColorKey`) through
                         // the tint transition, as the text's own tint.
                         colorTransition: item.tintsText ? tintTransition : .immediate
@@ -5167,7 +5173,9 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                     let textTwin = textTwinApply?(nil)
                     strongSelf.textTint.apply(node: strongSelf.textNode.textNode, twin: textTwin, twinTextNode: textTwin?.textNode, enabled: item.tintsText, tint: tintedText.tint, size: textLayout.size, transition: tintTransition)
 
+                    let rgPreviousAuthorLayout = strongSelf.authorNode.authorNode.cachedLayout
                     var topForumTopicRect = authorApply()
+                    let rgAuthorUpdatedInPlace = currentItem != nil && strongSelf.authorNode.authorNode.isNodeLoaded && rgPreviousAuthorLayout != nil && strongSelf.authorNode.authorNode.cachedLayout !== rgPreviousAuthorLayout
                     if !isFirstForumThreadSelectable {
                         topForumTopicRect = nil
                     }
@@ -5894,6 +5902,16 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                         strongSelf.authorNode.recursivelyEnsureDisplaySynchronously(true)
                         strongSelf.titleNode.recursivelyEnsureDisplaySynchronously(true)
                         strongSelf.textNode.textNode.recursivelyEnsureDisplaySynchronously(true)
+                    } else { // MARK: Regram
+                        if rgTextUpdatedInPlace {
+                            strongSelf.textNode.textNode.recursivelyEnsureDisplaySynchronously(true)
+                        }
+                        if rgAuthorUpdatedInPlace {
+                            strongSelf.authorNode.recursivelyEnsureDisplaySynchronously(true)
+                        }
+                        if rgDateUpdatedInPlace {
+                            strongSelf.dateNode.recursivelyEnsureDisplaySynchronously(true)
+                        }
                     }
                     
                     var nextTitleIconOrigin: CGFloat = contentRect.origin.x + titleLayout.trailingLineWidth + 3.0 + titleOffset
@@ -6821,7 +6839,7 @@ private final class RGChatListAvatarSettingsNotifier {
 
         static func current() -> Snapshot {
             return Snapshot(
-                hideStories: RGFeaturePreferences.bool("features.hideStories", default: false),
+                hideStories: RGSimpleSettings.shared.hideStories,
                 disableChatAvatarStories: RGFeaturePreferences.bool("features.disableChatAvatarStories", default: false),
                 communityAvatarTapAction: RGFeaturePreferences.string("features.communityAvatarTapAction", default: RGFeatureCommunityAvatarTapAction.community.rawValue),
                 hideSavedAndArchivedMessagesInList: RGFeaturePreferences.bool("features.hideSavedAndArchivedMessagesInList", default: false)
@@ -6835,10 +6853,10 @@ private final class RGChatListAvatarSettingsNotifier {
     private var nextId: UInt64 = 0
     private var listeners: [UInt64: () -> Void] = [:]
     private var lastSnapshot: Snapshot = .current()
-    private var observer: NSObjectProtocol?
+    private var observers: [NSObjectProtocol] = []
 
     private init() {
-        self.observer = NotificationCenter.default.addObserver(forName: RGFeaturePreferences.didChange, object: nil, queue: nil) { [weak self] _ in
+        let handleChange: (Notification) -> Void = { [weak self] _ in
             guard let self else { return }
             let updated = Snapshot.current()
             self.lock.lock()
@@ -6857,6 +6875,8 @@ private final class RGChatListAvatarSettingsNotifier {
                 }
             }
         }
+        self.observers.append(NotificationCenter.default.addObserver(forName: RGFeaturePreferences.didChange, object: nil, queue: nil, using: handleChange))
+        self.observers.append(NotificationCenter.default.addObserver(forName: RGSimpleSettings.hideStoriesDidChangeNotification, object: nil, queue: nil, using: handleChange))
     }
 
     func add(_ callback: @escaping () -> Void) -> Disposable {

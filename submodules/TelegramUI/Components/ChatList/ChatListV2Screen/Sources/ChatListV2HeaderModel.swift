@@ -15,6 +15,8 @@ import TooltipUI
 import ChatListUI
 import ChatTitleView
 import AvatarNode
+import RGLocalGifts // MARK: Regram
+import RGSimpleSettings // MARK: Regram
 
 /// The header's per-location state (design section 4: `ChatListLocationContext` rewritten for v2, from the same
 /// signals): the title with the network status, proxy, lock and emoji status; the buttons (Edit/Done, Compose, the story
@@ -40,18 +42,47 @@ final class ChatListV2HeaderModel {
     private(set) var chatTitleComponent: ChatTitleComponent?
     var leftButton: NavigationBarComponent.Button?
     var rightButton: NavigationBarComponent.Button?
+    private var rgSettingsEditing = false // MARK: Regram
+    private var rgSettingsReordering = false
+    private static let rgSettingsGearImage: UIImage = UIImage(systemName: "gearshape", withConfiguration: UIImage.SymbolConfiguration(pointSize: 22.0, weight: .regular)) ?? UIImage()
+    private static let rgSettingsGearTemplateImage: UIImage = rgSettingsGearImage.withRenderingMode(.alwaysTemplate)
+    // MARK: Regram — expose Settings gear button (and account switcher long-press) when the bottom tab bar is hidden.
+    var settingsButton: NavigationBarComponent.Button? {
+        let isRoot: Bool
+        if case .chatList(.root) = self.location { isRoot = true } else { isRoot = false }
+        guard RGHiddenTabBarPolicy.showSettings(isTabBarVisible: RGSimpleSettings.shared.bottomBarSettings.isBottomBarVisible, isRootChatList: isRoot, editing: self.rgSettingsEditing, reordering: self.rgSettingsReordering) else {
+            return nil
+        }
+        let title = self.context.sharedContext.currentPresentationData.with { $0 }.strings.Settings_Title
+        return NavigationBarComponent.Button(
+            id: "rgSettings",
+            content: .image(Self.rgSettingsGearTemplateImage),
+            overflow: NavigationBarComponent.OverflowInfo(title: title, iconName: nil, priority: nil, image: Self.rgSettingsGearImage),
+            action: { [weak self] _ in
+                self?.screen?.rgSettingsPressed()
+            },
+            contextAction: { [weak self] sourceView, gesture in
+                guard let self, let root = self.context.sharedContext.mainWindow?.viewController as? TelegramRootControllerInterface else { return }
+                root.accountSettingsController?.tabBarItemContextActionRawUIView(sourceView: sourceView, gesture: gesture)
+            }
+        )
+    }
     var proxyButton: NavigationBarComponent.Button?
     var storyButton: NavigationBarComponent.Button?
     private(set) var toolbar: Toolbar?
 
     var rightButtons: [NavigationBarComponent.Button] {
         var result: [NavigationBarComponent.Button] = []
+        if let settingsButton = self.settingsButton {
+            result.append(settingsButton)
+        }
         if let rightButton = self.rightButton {
             result.append(rightButton)
         }
         // No story button on Mac Catalyst, as on the old screen (`ChatListLocationContext.rightButtons`).
         #if !targetEnvironment(macCatalyst)
-        if let storyButton = self.storyButton {
+        // MARK: Regram — only global hideStories hides the camera button (hideTopStories keeps it, matching legacy ChatListController).
+        if let storyButton = self.storyButton, !RGSimpleSettings.shared.hideStories {
             result.append(storyButton)
         }
         #endif
@@ -98,8 +129,14 @@ final class ChatListV2HeaderModel {
         let peerStatus: Signal<NetworkStatusTitle.Status?, NoError>
         switch location {
         case .chatList(.root):
-            peerStatus = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
-            |> map { peer -> NetworkStatusTitle.Status? in
+            // MARK: Regram — follow local gift appearance and local Premium status changes in ChatList v2 header too.
+            peerStatus = combineLatest(
+                context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)),
+                rgLocalAppearanceState(context: context),
+                rgLocalPremiumStateSignal()
+            )
+            |> map { remotePeer, localState, _ -> NetworkStatusTitle.Status? in
+                let peer = remotePeer.map { rgLocalAppearancePeer(context: context, peer: $0, localState: localState) }
                 guard case let .user(user) = peer else {
                     return nil
                 }
@@ -159,7 +196,7 @@ final class ChatListV2HeaderModel {
 
         let presentationDataSignal = context.sharedContext.presentationData
         // The current page's state (`ChatListContainerNode.currentItemState`), with its folder.
-        let stateAndFilterId = currentHost
+        let rawStateAndFilterId: Signal<(state: ChatListNodeState, filterId: Int32?), NoError> = currentHost
         |> mapToSignal { host -> Signal<(state: ChatListNodeState, filterId: Int32?), NoError> in
             let filterId = host.chatListFilter?.id
             return host.statePromise.get()
@@ -167,6 +204,14 @@ final class ChatListV2HeaderModel {
                 return (state, filterId)
             }
         }
+        // MARK: Regram — avoid re-rendering the entire ChatListV2 header/screen on unrelated ChatListNodeState updates.
+        let stateAndFilterId: Signal<(state: ChatListNodeState, filterId: Int32?), NoError> = rawStateAndFilterId
+        |> distinctUntilChanged(isEqual: { (lhs: (state: ChatListNodeState, filterId: Int32?), rhs: (state: ChatListNodeState, filterId: Int32?)) -> Bool in
+            return lhs.filterId == rhs.filterId
+                && lhs.state.editing == rhs.state.editing
+                && lhs.state.selectedPeerIds == rhs.state.selectedPeerIds
+                && lhs.state.selectedThreadIds == rhs.state.selectedThreadIds
+        })
 
         switch location {
         case .chatList:
@@ -306,16 +351,17 @@ final class ChatListV2HeaderModel {
         }
 
         // The selection toolbar (CLC:7349-7492): Read (All), Archive, Delete while chats are selected.
-        let peerIdsAndOptions: Signal<(ChatListSelectionOptions, Set<EnginePeer.Id>, Set<Int64>)?, NoError> = stateAndFilterId
-        |> map { state, filterId -> (Set<EnginePeer.Id>, Set<Int64>, Int32?)? in
-            if !state.editing {
+        let selectedPeerState: Signal<(Set<EnginePeer.Id>, Set<Int64>, Int32?)?, NoError> = stateAndFilterId
+        |> map { (item: (state: ChatListNodeState, filterId: Int32?)) -> (Set<EnginePeer.Id>, Set<Int64>, Int32?)? in
+            if !item.state.editing {
                 return nil
             }
-            return (state.selectedPeerIds, state.selectedThreadIds, filterId)
+            return (item.state.selectedPeerIds, item.state.selectedThreadIds, item.filterId)
         }
-        |> distinctUntilChanged(isEqual: { lhs, rhs in
+        |> distinctUntilChanged(isEqual: { (lhs: (Set<EnginePeer.Id>, Set<Int64>, Int32?)?, rhs: (Set<EnginePeer.Id>, Set<Int64>, Int32?)?) -> Bool in
             return lhs?.0 == rhs?.0 && lhs?.1 == rhs?.1 && lhs?.2 == rhs?.2
         })
+        let peerIdsAndOptions: Signal<(ChatListSelectionOptions, Set<EnginePeer.Id>, Set<Int64>)?, NoError> = selectedPeerState
         |> mapToSignal { selected -> Signal<(ChatListSelectionOptions, Set<EnginePeer.Id>, Set<Int64>)?, NoError> in
             guard let (selectedPeerIds, selectedThreadIds, filterId) = selected else {
                 return .single(nil)
@@ -697,6 +743,8 @@ final class ChatListV2HeaderModel {
             }
         } else {
             var isRoot = false
+            self.rgSettingsEditing = stateAndFilterId.state.editing
+            self.rgSettingsReordering = isReorderingTabs
             if case .chatList(.root) = self.location {
                 isRoot = true
                 
@@ -710,7 +758,8 @@ final class ChatListV2HeaderModel {
                 } else {
                     self.rightButton = NavigationBarComponent.Button(id: "compose",
                         content: .icon(imageName: "Chat List/ComposeIcon"),
-                        tint: .accent,
+                        tint: .generic, // MARK: Regram — use the same neutral glass as Edit.
+                        requiresOwnSection: true,
                         action: { [weak self] _ in
                             self?.screen?.composePressed()
                         }

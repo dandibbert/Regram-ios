@@ -272,7 +272,7 @@ public final class ChatListSearchContainerNode: SearchDisplayControllerContentNo
                     case .info:
                         if peer.restrictionText(platform: "ios", contentSettings: context.currentContentSettings.with { $0 }) == nil {
                             Task { @MainActor [weak navigationController] in
-                                context.sharedContext.pushPeerInfoController(context: context, peer: peer, push: { [weak navigationController] infoController in
+                                context.sharedContext.pushPeerInfoController(context: context, peer: peer, push: { infoController in
                                     navigationController?.pushViewController(infoController)
                                 })
                             }

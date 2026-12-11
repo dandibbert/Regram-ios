@@ -9,6 +9,7 @@ public enum SettingsSection: Int, CaseIterable {
     case myProfile
     case wallet
     case proxy
+    case reza // MARK: Regram
     case apps
     case shortcuts
     case advanced
@@ -102,6 +103,7 @@ public enum SettingsRow: Equatable {
     case profileColor
     case photo(hasPhoto: Bool)
     case setUsername
+    case profileId(String) // MARK: Regram
     /// The suggestion's card: its text and its actions.
     case suggestion(SettingsSuggestion)
     case account(SettingsAccount)
@@ -110,8 +112,10 @@ public enum SettingsRow: Equatable {
     /// Money: the balance as its label above 0.01 TON; the NEW pill after its title always.
     case wallet(showsBalance: Bool)
     case proxy(SettingsProxyState)
+    case rezaPro // MARK: Regram
     case bot(SettingsBot)
     case savedMessages
+    case messageBookmarks // MARK: Regram
     case recentCalls
     case contacts(warning: Bool)
     case devices(SettingsDevicesLabel)
@@ -165,6 +169,15 @@ public struct SettingsFacts: Equatable {
     public var tonValue: Int64?
     public var hasPassport: Bool = false
     public var hasWatchApp: Bool = false
+    // MARK: Regram — optional Reza rows and dynamic tab-bar shortcut visibility.
+    public var showProfileColor: Bool? = nil
+    public var showRezaPro: Bool = false
+    public var showBookmarks: Bool = false
+    public var showContactsRow: Bool? = nil
+    public var showRecentCallsRow: Bool = true
+    public var hideSendGift: Bool = false
+    public var profileIdText: String? = nil
+    public var alwaysShowAddAccount: Bool = false
 
     public init() {
     }
@@ -180,18 +193,23 @@ public func settingsSections(_ f: SettingsFacts) -> [(section: SettingsSection, 
     var edit: [SettingsRow] = []
     if f.isPremium {
         edit.append(.setEmojiStatus(hasStatus: f.hasEmojiStatus))
+    }
+    if f.showProfileColor ?? f.isPremium { // MARK: Regram — allow local Premium emoji status while gating profile color separately.
         edit.append(.profileColor)
     }
     edit.append(.photo(hasPhoto: f.hasPhoto))
     if !f.hasUsername {
         edit.append(.setUsername)
     }
+    if let profileIdText = f.profileIdText { // MARK: Regram
+        edit.append(.profileId(profileIdText))
+    }
     rows[.edit] = edit
 
     if let suggestion = f.suggestion {
         rows[.phone] = [.suggestion(suggestion)]
     }
-    if !f.otherAccounts.isEmpty {
+    if !f.otherAccounts.isEmpty || f.alwaysShowAddAccount { // MARK: Regram
         rows[.accounts] = f.otherAccounts.map(SettingsRow.account) + [.addAccount]
     }
     rows[.myProfile] = [.myProfile]
@@ -201,10 +219,23 @@ public func settingsSections(_ f: SettingsFacts) -> [(section: SettingsSection, 
     if let proxy = f.proxy {
         rows[.proxy] = [.proxy(proxy)]
     }
+    if f.showRezaPro { // MARK: Regram
+        rows[.reza] = [.rezaPro]
+    }
     rows[.apps] = f.bots.map(SettingsRow.bot)
 
-    var shortcuts: [SettingsRow] = [.savedMessages, .recentCalls]
-    if f.newsFeedEnabled {
+    var shortcuts: [SettingsRow] = [.savedMessages]
+    if f.showBookmarks { // MARK: Regram
+        shortcuts.append(.messageBookmarks)
+    }
+    let showContacts = f.showContactsRow ?? f.newsFeedEnabled
+    if showContacts && f.showContactsRow != nil { // MARK: Regram — keep Contacts before Recent Calls as in Reza settings.
+        shortcuts.append(.contacts(warning: f.contactsWarning))
+    }
+    if f.showRecentCallsRow {
+        shortcuts.append(.recentCalls)
+    }
+    if showContacts && f.showContactsRow == nil {
         shortcuts.append(.contacts(warning: f.contactsWarning))
     }
     shortcuts.append(.devices(settingsDevicesLabel(otherSessions: f.otherSessionsCount, qrLoginEnabled: f.qrLoginEnabled)))
@@ -227,7 +258,7 @@ public func settingsSections(_ f: SettingsFacts) -> [(section: SettingsSection, 
     if showsPremium {
         payment.append(.business)
     }
-    if f.starsValue != nil, !f.premiumDisabled || f.starsIsPositive {
+    if !f.hideSendGift, f.starsValue != nil, !f.premiumDisabled || f.starsIsPositive {
         payment.append(.sendGift)
     }
     rows[.payment] = payment

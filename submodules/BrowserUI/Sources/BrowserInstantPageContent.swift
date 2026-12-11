@@ -1994,7 +1994,7 @@ final class BrowserInstantPageContent: UIView, BrowserContent, UIScrollViewDeleg
                     self.present(controller, nil)
                 }
             })
-        case .speak, .quote, .rgAddToMessageFilter:
+        case .speak, .quote, .rgAddToMessageFilter: // MARK: Regram
             break
         }
     }

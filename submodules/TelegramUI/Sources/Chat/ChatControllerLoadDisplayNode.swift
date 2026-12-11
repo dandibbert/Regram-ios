@@ -119,7 +119,6 @@ import ChatNavigationButton
 import WebsiteType
 import PeerInfoScreen
 import MediaEditorScreen
-import RGSimpleSettings
 import WallpaperGalleryScreen
 import WallpaperGridScreen
 import VideoMessageCameraScreen
@@ -1620,7 +1619,7 @@ extension ChatControllerImpl {
             strongSelf.window?.presentInGlobalOverlay(controller)
         }
         
-        let interfaceInteraction = ChatPanelInterfaceInteraction(setupReplyMessage: { [weak self] messageId, innerSubject, completion in
+        let interfaceInteraction: ChatPanelInterfaceInteraction = ChatPanelInterfaceInteraction(setupReplyMessage: { [weak self] messageId, innerSubject, completion in
             guard let strongSelf = self, strongSelf.isNodeLoaded else {
                 return
             }
@@ -1658,7 +1657,7 @@ extension ChatControllerImpl {
                                     guard let self else {
                                         return
                                     }
-                                    self.chatDisplayNode.ensureInputViewFocused()
+                                    let _ = self.chatDisplayNode.ensureInputViewFocused()
                                 }
                             }
                         } else {
@@ -1761,7 +1760,7 @@ extension ChatControllerImpl {
                                 guard let self else {
                                     return
                                 }
-                                self.chatDisplayNode.ensureInputViewFocused()
+                                let _ = self.chatDisplayNode.ensureInputViewFocused()
                             }
                         }
                     }
@@ -2186,20 +2185,7 @@ extension ChatControllerImpl {
                     }
                 }
                 
-                var text = trimChatInputText(convertMarkdownToAttributes(expandedInputStateAttributedString(editMessage.inputState.inputText)))
-                // MARK: Regram — 编辑时盘古之白（遵守单聊覆盖并保护 URL/标签/邮箱/代码）
-                let editChatPanguOverride = RGSimpleSettings.shared.chatPreferences(accountId: strongSelf.context.account.peerId.toInt64(), peerId: strongSelf.chatLocation.peerId?.toInt64() ?? 0).panguSpacing
-                if RGSimpleSettings.shared.enablePanguOnEditing && editChatPanguOverride != false {
-                    let protectedRanges = generateTextEntities(text.string, enabledTypes: .all).compactMap { entity -> Range<Int>? in
-                        switch entity.type {
-                        case .Mention, .Hashtag, .BotCommand, .Url, .Email, .Code, .Pre, .TextUrl, .TextMention, .PhoneNumber, .BankCard, .TonAddress, .CustomEmoji, .FormattedDate, .Custom, .Unknown:
-                            return entity.range
-                        case .Bold, .Italic, .Strikethrough, .BlockQuote, .Underline, .Spoiler:
-                            return nil
-                        }
-                    }
-                    text = RGFeaturePangu.transform(text, protectedUtf16Ranges: protectedRanges)
-                }
+                let text = strongSelf.rgApplyEditPanguSpacing(to: trimChatInputText(convertMarkdownToAttributes(expandedInputStateAttributedString(editMessage.inputState.inputText)))) // MARK: Regram
 
                 let content = editMessage.inputState.content
                 // A media message's caption is text + entities only (`chatComposerEditRoute`): content only a rich
@@ -2230,7 +2216,11 @@ extension ChatControllerImpl {
                     ], actionLayout: .vertical), in: .window(.root))
                     return
                 }
-                let richText: RichTextMessageAttribute? = editRoute == .rich ? RichTextMessageAttribute(instantPage: instantPage(from: content), fullInstantPage: nil) : nil
+                // MARK: Regram — honor enablePanguOnEditing on rich message edits as well.
+                let editChatPanguOverride = RGSimpleSettings.shared.chatPreferences(accountId: strongSelf.context.account.peerId.toInt64(), peerId: strongSelf.chatLocation.peerId?.toInt64() ?? 0).panguSpacing
+                let applyEditPangu = RGSimpleSettings.shared.enablePanguOnEditing && editChatPanguOverride != false
+                let richContent = editRoute == .rich ? rgTransformChatInputContent(content, applyPangu: applyEditPangu, defaultFormat: .none) : content
+                let richText: RichTextMessageAttribute? = editRoute == .rich ? RichTextMessageAttribute(instantPage: instantPage(from: richContent), fullInstantPage: nil) : nil
 
                 let entities = generateTextEntities(text.string, enabledTypes: .all, currentEntities: generateChatInputTextEntities(text))
                 var entitiesAttribute: TextEntitiesMessageAttribute?
@@ -4726,16 +4716,8 @@ extension ChatControllerImpl {
 
             let entities = generateChatInputTextEntities(text)
 
-            let translationConfiguration = TranslationConfiguration.with(appConfiguration: self.context.currentAppConfiguration.with { $0 })
-            var useSystemTranslation = false
-            switch translationConfiguration.manual {
-            case .system:
-                if #available(iOS 18.0, *) {
-                    useSystemTranslation = true
-                }
-            default:
-                break
-            }
+            // MARK: Regram — honor user-selected translation backend (external vs Apple System).
+            let useSystemTranslation = rgShouldUseSystemManualTranslation(context: self.context)
 
             if useSystemTranslation {
                 presentTranslateScreen(
@@ -5846,5 +5828,22 @@ extension ChatControllerImpl {
             }
             return nil
         }))
+    }
+
+    // MARK: Regram — 编辑时盘古之白（遵守单聊覆盖并保护 URL/标签/邮箱/代码）
+    private func rgApplyEditPanguSpacing(to text: NSAttributedString) -> NSAttributedString {
+        let editChatPanguOverride = RGSimpleSettings.shared.chatPreferences(accountId: self.context.account.peerId.toInt64(), peerId: self.chatLocation.peerId?.toInt64() ?? 0).panguSpacing
+        guard RGSimpleSettings.shared.enablePanguOnEditing && editChatPanguOverride != false else {
+            return text
+        }
+        let protectedRanges = generateTextEntities(text.string, enabledTypes: .all).compactMap { entity -> Range<Int>? in
+            switch entity.type {
+            case .Mention, .Hashtag, .BotCommand, .Url, .Email, .Code, .Pre, .TextUrl, .TextMention, .PhoneNumber, .BankCard, .TonAddress, .CustomEmoji, .FormattedDate, .Custom, .Unknown:
+                return entity.range
+            case .Bold, .Italic, .Strikethrough, .BlockQuote, .Underline, .Spoiler:
+                return nil
+            }
+        }
+        return RGFeaturePangu.transform(text, protectedUtf16Ranges: protectedRanges)
     }
 }

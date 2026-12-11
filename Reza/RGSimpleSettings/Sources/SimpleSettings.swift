@@ -248,6 +248,7 @@ public class RGSimpleSettings {
         self.contentFilterCacheLock.unlock()
         self.antiRevokeCacheLock.lock()
         self.cachedAntiRevokePeerIds = nil
+        self.cachedAntiRevokeDisabledPeerIds = nil
         self.antiRevokeCacheLock.unlock()
     }
     
@@ -305,6 +306,7 @@ public class RGSimpleSettings {
         case mentionAsUserIdLink
         case localPremium
         case localPremiumEmojiStatus
+        case hideNewsTab
         case disableLinkPreview
         case disableScrollToNextChannel
         case disableScrollToNextTopic
@@ -347,6 +349,7 @@ public class RGSimpleSettings {
         case groupNotificationSenders
         case messageFilterDisabledPeerIds
         case antiRevokePeerIds
+        case antiRevokeDisabledPeerIds
         case inputToolbar
         case pinnedMessageNotifications
         case mentionsAndRepliesNotifications
@@ -565,6 +568,7 @@ public class RGSimpleSettings {
         Keys.mentionAsUserIdLink.rawValue: false,
         Keys.localPremium.rawValue: false,
         Keys.localPremiumEmojiStatus.rawValue: [:],
+        Keys.hideNewsTab.rawValue: false,
         Keys.disableLinkPreview.rawValue: false,
         Keys.disableScrollToNextChannel.rawValue: false,
         Keys.disableScrollToNextTopic.rawValue: false,
@@ -662,6 +666,7 @@ public class RGSimpleSettings {
         Keys.groupNotificationSenders.rawValue: [],
         Keys.messageFilterDisabledPeerIds.rawValue: [],
         Keys.antiRevokePeerIds.rawValue: [],
+        Keys.antiRevokeDisabledPeerIds.rawValue: [],
         // MARK: Ghost Mode — the app group suite, because the share/notification extensions run
         // TelegramCore too and must not leak a presence signal the main app is suppressing.
         Keys.ghostDontReadStories.rawValue: false,
@@ -858,13 +863,31 @@ public class RGSimpleSettings {
     public var outgoingPhotoQuality: Int32
 
     @UserDefault(key: Keys.hideStories.rawValue)
-    public var hideStories: Bool
+    public var hideStories: Bool {
+        didSet {
+            if self.hideStories != oldValue {
+                NotificationCenter.default.post(name: Self.hideStoriesDidChangeNotification, object: nil)
+            }
+        }
+    }
 
     @UserDefault(key: Keys.disableAllAds.rawValue, userDefaults: APP_GROUP_USER_DEFAULTS ?? .standard, isShared: true)
-    public var disableAllAds: Bool
+    public var disableAllAds: Bool {
+        didSet {
+            if self.disableAllAds != oldValue {
+                NotificationCenter.default.post(name: Self.contentFiltersDidChangeNotification, object: nil)
+            }
+        }
+    }
 
     @UserDefault(key: Keys.antiRevoke.rawValue, userDefaults: APP_GROUP_USER_DEFAULTS ?? .standard, isShared: true)
-    public var antiRevoke: Bool
+    public var antiRevoke: Bool {
+        didSet {
+            if self.antiRevoke != oldValue {
+                NotificationCenter.default.post(name: Self.revokedMarkerDidChange, object: nil)
+            }
+        }
+    }
 
     // MARK: Regram — shared with the notification extension's deletion processing.
     @UserDefault(key: Keys.antiRevokeIgnoreBots.rawValue, userDefaults: APP_GROUP_USER_DEFAULTS ?? .standard, isShared: true)
@@ -999,13 +1022,52 @@ public class RGSimpleSettings {
         return self.chatPreferences(accountId: accountId, peerId: peerId).panguSpacing ?? self.panguSpacing
     }
 
+    private static let rgBackupFallbackDefaults: [String: Any] = [
+        "features.chatListFolderTabDisplayMode": RGFeatureChatListFolderTabDisplayMode.text.rawValue,
+        "features.chatListSwipeAction": RGFeatureChatListSwipeAction.both.rawValue,
+        "features.communityAvatarTapAction": RGFeatureCommunityAvatarTapAction.community.rawValue,
+        "features.groupProfileSettingItems": "",
+        "features.hideFolderUnreadCount": false,
+        "features.hideTopStories": false,
+        "features.keepNewChatsVisibleAtTop": false,
+        "features.showArchiveInFolders": false,
+        "features.showFoldersInShareSheet": false,
+        "features.chatListStartupFolderMode": RGFeatureChatListStartupFolderMode.telegramDefault.rawValue,
+        "features.startupFolders": [String: String](),
+        "features.stayAtLatestMessageAfterRefresh": false,
+        "features.autoInlineBotEnabled": false,
+        "features.tapMessageRowToOpenContextMenu": false,
+        "features.confirmUnpin": false,
+        "features.enablePanguOnEditing": false,
+        "features.enablePanguOnReceiving": false,
+        "features.textStyleMenu.order": "",
+        "features.textStyleMenu.enabled": "",
+        "features.textStyleMenu.position": RGFeatureTextStyleMenuPosition.beforeFormat.rawValue,
+        "features.hideSavedAndArchivedMessagesInList": false,
+        "features.hidePrivateChatActivities": false,
+        "features.disableChatAvatarStories": false,
+        "features.videoPIPSwipeDirection": "up",
+        "features.hideTabBarPermissionWarnings": false,
+        "messageSummaryEnabled": false,
+        "summaryLLMAPIFormat": "openai",
+        "summaryLLMBaseURL": "",
+        "summaryLLMEndpoint": "",
+        "summaryLLMModel": "",
+        "summaryLLMPrompt": "",
+        "summaryLLMTemperatureTenths": 2,
+        "customDoHEnabled": false,
+        "customDoHEndpoint": "",
+        "ipVersionPolicy": RGNetworkPolicy.IPVersion.automatic.rawValue,
+        "disableBackupAddresses": false,
+    ]
+
     public func exportPreferences(categories: Set<RGBackupCategory>) -> RGSettingsBackup {
         let wrappers = Mirror(reflecting: self).children.compactMap { $0.value as? RGPreferenceCache }
         var values: [String: RGBackupValue] = [:]
         for (category, keys) in RGSettingsBackup.categoryKeys where categories.contains(category) {
             for key in keys {
                 let storage = self.backupStorage(key: key, wrappers: wrappers)
-                var raw: Any? = storage.object(forKey: key) ?? Self.defaultValues[key] ?? Self.groupDefaultValues[key]
+                var raw: Any? = storage.object(forKey: key) ?? Self.defaultValues[key] ?? Self.groupDefaultValues[key] ?? Self.rgBackupFallbackDefaults[key]
                 if key == RGBottomBarSettings.storageKey { raw = self.bottomBarSettings.storedValues }
                 if key == Keys.chatListLines.rawValue { raw = self.chatListLines } // MARK: Regram
                 if key == RGNotificationExperiment.key { raw = RGNotificationExperiment.isEnabled }
@@ -1065,11 +1127,11 @@ public class RGSimpleSettings {
         self.invalidateFontConfigurationCache()
         self.invalidateBottomBarSettingsCache()
         RGFeaturePreferences.shared.invalidateCache(notify: false)
-        if !changedKeys.isDisjoint(with: ["messageFilterRules", "blockedPeerIds", "messageFilterDisabledPeerIds", "groupHiddenSenders", "groupNotificationSenders"]) {
+        if !changedKeys.isDisjoint(with: ["messageFilterRules", "blockedPeerIds", "messageFilterDisabledPeerIds", "groupHiddenSenders", "groupNotificationSenders", "chatPreferences"]) {
             self.notifyContentFiltersChanged(postNotification: false)
         }
-        if changedKeys.contains("antiRevokePeerIds") {
-            self.antiRevokeCacheLock.lock(); self.cachedAntiRevokePeerIds = nil; self.antiRevokeCacheLock.unlock()
+        if !changedKeys.isDisjoint(with: ["antiRevokePeerIds", "antiRevokeDisabledPeerIds"]) {
+            self.antiRevokeCacheLock.lock(); self.cachedAntiRevokePeerIds = nil; self.cachedAntiRevokeDisabledPeerIds = nil; self.antiRevokeCacheLock.unlock()
         }
         self.synchronizeShared()
         // MARK: Regram — restore/reset transport preferences into the extension store as well.
@@ -1087,21 +1149,24 @@ public class RGSimpleSettings {
         let center = NotificationCenter.default
         if keys.contains(where: { $0.hasPrefix("font") }) { center.post(name: RGFontConfiguration.settingsChanged, object: nil) }
         if touches("bottomBarLayout", "showTabNames", "hideTabBar", "tabBarWidthPercent", "native.showContactsTab", "native.showCallsTab") { center.post(name: RGTabBarLayoutPolicy.settingsChanged, object: nil) }
-        if touches("hideChatListSeparators", "compactChatList", "chatListLines") { center.post(name: Self.chatListSeparatorSettingsDidChange, object: nil) }
+        if touches("hideStories") { center.post(name: Self.hideStoriesDidChangeNotification, object: nil) }
+        if touches("hideChatListSeparators", "compactChatList", "chatListLines", "disableChatSwipeOptions", "disableDeleteChatSwipeOption") { center.post(name: Self.chatListSeparatorSettingsDidChange, object: nil) }
         if touches("allChatsHidden") { center.post(name: Self.allChatsHiddenDidChange, object: nil) }
-        if touches("messageFilterRules", "blockedPeerIds", "messageFilterDisabledPeerIds", "groupHiddenSenders", "groupNotificationSenders", "chatPreferences") { center.post(name: Self.contentFiltersDidChangeNotification, object: nil) }
+        if touches("disableAllAds", "messageFilterRules", "blockedPeerIds", "messageFilterDisabledPeerIds", "groupHiddenSenders", "groupNotificationSenders", "chatPreferences") { center.post(name: Self.contentFiltersDidChangeNotification, object: nil) }
         if touches("defaultVideoQuality") { center.post(name: RGVideoQualityPreference.settingsChanged, object: nil) }
         if touches("mediaLoadingExperiment") { center.post(name: RGMediaLoadingPolicy.settingsChanged, object: nil) }
         if touches("automaticallyRevealSpoilers") { center.post(name: Self.spoilerSettingsDidChange, object: nil) }
-        if touches("revokedMarkerStyle", "revokedMarkerText", "revokedMarkerColor", "revokedMarkerDimMessages", "antiRevoke", "antiRevokePeerIds") { center.post(name: Self.revokedMarkerDidChange, object: nil) }
+        if touches("revokedMarkerStyle", "revokedMarkerText", "revokedMarkerColor", "revokedMarkerDimMessages", "antiRevoke", "antiRevokePeerIds", "antiRevokeDisabledPeerIds") { center.post(name: Self.revokedMarkerDidChange, object: nil) }
         if touches("messageSummaryEnabled") { center.post(name: Self.summarySettingsDidChange, object: nil) }
         if touches("ghostDontSendOnline") { center.post(name: Self.ghostOnlinePresenceDidChange, object: nil) }
         if touches(RGNotificationExperiment.key) { center.post(name: RGNotificationExperiment.changed, object: nil) }
-        if touches("features.enablePanguOnReceiving") || touches(Keys.hideMessageForwardButton.rawValue) { center.post(name: Self.featureMessagePresentationDidChange, object: nil) }
+        if touches("features.enablePanguOnReceiving", Keys.hideMessageForwardButton.rawValue, "showMessageId", "secondsInMessages", "hideReactions", "showForwardedMessageDate", "wideChannelPosts", "stickerSize", "stickerTimestamp", "quickTranslateButton") { center.post(name: Self.featureMessagePresentationDidChange, object: nil) }
         if touches("sendWithReturnKey") { center.post(name: Self.inputSettingsDidChange, object: nil) }
         if touches("features.showFoldersInShareSheet") { center.post(name: Self.shareSettingsDidChange, object: nil) }
         if touches("fixLinkPreviews", "linkPreviewXHost", "linkPreviewInstagramHost") { center.post(name: RGLinkPreviewRules.didChangeNotification, object: nil) }
         if touches("customDoHEnabled", "customDoHEndpoint", "ipVersionPolicy", "disableBackupAddresses", "localDNSForProxyHost") { center.post(name: RGNetworkPolicy.didChange, object: nil) }
+        if touches(Keys.localPremium.rawValue, Keys.localPremiumEmojiStatus.rawValue) { center.post(name: Self.localPremiumDidChange, object: nil) } // MARK: Regram
+        if touches(Keys.hideNewsTab.rawValue) { center.post(name: Self.hideNewsTabDidChange, object: nil) } // MARK: Regram
         if !keys.isEmpty { center.post(name: RGFeaturePreferences.didChange, object: RGFeaturePreferences.shared) }
     }
 
@@ -1140,12 +1205,24 @@ public class RGSimpleSettings {
     public var disableSwipeToRecordStory: Bool   
     
     @UserDefault(key: Keys.quickTranslateButton.rawValue)
-    public var quickTranslateButton: Bool
+    public var quickTranslateButton: Bool { // MARK: Regram — redraw open chats.
+        didSet {
+            if quickTranslateButton != oldValue {
+                NotificationCenter.default.post(name: Self.featureMessagePresentationDidChange, object: nil)
+            }
+        }
+    }
     
     public var outgoingLanguageTranslation = UserDefaultsBackedDictionary<String, String>(userDefaultsKey: Keys.outgoingLanguageTranslation.rawValue, threadSafe: false)
     
     @UserDefault(key: Keys.hideReactions.rawValue)
-    public var hideReactions: Bool
+    public var hideReactions: Bool { // MARK: Regram — redraw open chats.
+        didSet {
+            if hideReactions != oldValue {
+                NotificationCenter.default.post(name: Self.featureMessagePresentationDidChange, object: nil)
+            }
+        }
+    }
 
     // MARK: Regram — redraw visible messages when the side forward button preference changes.
     @UserDefault(key: Keys.hideMessageForwardButton.rawValue)
@@ -1223,8 +1300,31 @@ public class RGSimpleSettings {
     // signed-in accounts read back as Premium inside the app so the client-side gates open. Nothing
     // is sent to Telegram and nothing is written to the database — see `rgIsLocalPremiumPeerId` in
     // TelegramCore. Features the server enforces still need a real subscription.
+    public static let localPremiumDidChange = Notification.Name("RGSimpleSettings.localPremiumDidChange")
+
     @UserDefault(key: Keys.localPremium.rawValue)
-    public var localPremium: Bool
+    public var localPremium: Bool {
+        didSet {
+            if localPremium != oldValue {
+                NotificationCenter.default.post(name: Self.localPremiumDidChange, object: nil)
+            }
+        }
+    }
+
+    // MARK: Regram — hide News. Off by default; set from the bottom bar settings. When on, the News
+    // tab is not shown even when the server offers the feed to this account, and every other News
+    // surface (the channel bar's Add to News island, the title's badge) is hidden with it, so the
+    // Contacts tab News replaces comes back.
+    public static let hideNewsTabDidChange = Notification.Name("RGSimpleSettings.hideNewsTabDidChange")
+
+    @UserDefault(key: Keys.hideNewsTab.rawValue)
+    public var hideNewsTab: Bool {
+        didSet {
+            if hideNewsTab != oldValue {
+                NotificationCenter.default.post(name: Self.hideNewsTabDidChange, object: nil)
+            }
+        }
+    }
 
     /// Emoji status picked while local Premium is on, keyed by account peer id. The server drops the
     /// status for a non-Premium account and pushes the empty one back, so it is kept here and
@@ -1345,10 +1445,22 @@ public class RGSimpleSettings {
     public var disableScrollToNextTopic: Bool
 
     @UserDefault(key: Keys.disableChatSwipeOptions.rawValue)
-    public var disableChatSwipeOptions: Bool
+    public var disableChatSwipeOptions: Bool {
+        didSet {
+            if self.disableChatSwipeOptions != oldValue {
+                NotificationCenter.default.post(name: Self.chatListSeparatorSettingsDidChange, object: nil)
+            }
+        }
+    }
 
     @UserDefault(key: Keys.disableDeleteChatSwipeOption.rawValue)
-    public var disableDeleteChatSwipeOption: Bool
+    public var disableDeleteChatSwipeOption: Bool {
+        didSet {
+            if self.disableDeleteChatSwipeOption != oldValue {
+                NotificationCenter.default.post(name: Self.chatListSeparatorSettingsDidChange, object: nil)
+            }
+        }
+    }
 
     @UserDefault(key: Keys.disableGalleryCamera.rawValue)
     public var disableGalleryCamera: Bool
@@ -1363,10 +1475,22 @@ public class RGSimpleSettings {
     public var disableSnapDeletionEffect: Bool
     
     @UserDefault(key: Keys.stickerSize.rawValue)
-    public var stickerSize: Int32
+    public var stickerSize: Int32 { // MARK: Regram — redraw open chats.
+        didSet {
+            if stickerSize != oldValue {
+                NotificationCenter.default.post(name: Self.featureMessagePresentationDidChange, object: nil)
+            }
+        }
+    }
     
     @UserDefault(key: Keys.stickerTimestamp.rawValue)
-    public var stickerTimestamp: Bool    
+    public var stickerTimestamp: Bool { // MARK: Regram — redraw open chats.
+        didSet {
+            if stickerTimestamp != oldValue {
+                NotificationCenter.default.post(name: Self.featureMessagePresentationDidChange, object: nil)
+            }
+        }
+    }
 
     @UserDefault(key: Keys.recentStickerLimit.rawValue)
     public var recentStickerLimit: Int32
@@ -1414,21 +1538,46 @@ public class RGSimpleSettings {
     public var hideChatListSeparators: Bool
 
     @UserDefault(key: Keys.compactChatList.rawValue)
-    public var compactChatList: Bool
+    public var compactChatList: Bool {
+        didSet {
+            if self.compactChatList != oldValue {
+                NotificationCenter.default.post(name: Self.chatListSeparatorSettingsDidChange, object: nil)
+            }
+        }
+    }
 
     @UserDefault(key: Keys.chatListLines.rawValue)
     private var storedChatListLines: String
     // MARK: Regram — old backups and installed "3" values become the supported two-line mode.
     public var chatListLines: String {
         get { (ChatListLines(rawValue: storedChatListLines) ?? .two).rawValue }
-        set { storedChatListLines = (ChatListLines(rawValue: newValue) ?? .two).rawValue }
+        set {
+            let normalized = (ChatListLines(rawValue: newValue) ?? .two).rawValue
+            if self.storedChatListLines != normalized {
+                self.storedChatListLines = normalized
+                NotificationCenter.default.post(name: Self.chatListSeparatorSettingsDidChange, object: nil)
+            }
+        }
     }
 
     @UserDefault(key: Keys.compactFolderNames.rawValue)
-    public var compactFolderNames: Bool
+    public var compactFolderNames: Bool {
+        didSet {
+            if self.compactFolderNames != oldValue {
+                NotificationCenter.default.post(name: RGFeaturePreferences.didChange, object: nil, userInfo: [RGFeaturePreferences.changedKeyUserInfoKey: Keys.compactFolderNames.rawValue])
+            }
+        }
+    }
     
+    // MARK: Regram — the folder tabs (both chat list screens) re-read the title on a feature change.
     @UserDefault(key: Keys.allChatsTitleLengthOverride.rawValue)
-    public var allChatsTitleLengthOverride: String
+    public var allChatsTitleLengthOverride: String {
+        didSet {
+            if allChatsTitleLengthOverride != oldValue {
+                NotificationCenter.default.post(name: RGFeaturePreferences.didChange, object: nil, userInfo: [RGFeaturePreferences.changedKeyUserInfoKey: Keys.allChatsTitleLengthOverride.rawValue])
+            }
+        }
+    }
 //    
 //    @UserDefault(key: Keys.allChatsFolderPositionOverride.rawValue)
 //    public var allChatsFolderPositionOverride: String
@@ -1450,7 +1599,13 @@ public class RGSimpleSettings {
     public var messageDoubleTapActionOutgoing: String
     
     @UserDefault(key: Keys.wideChannelPosts.rawValue)
-    public var wideChannelPosts: Bool
+    public var wideChannelPosts: Bool { // MARK: Regram — redraw open chats.
+        didSet {
+            if wideChannelPosts != oldValue {
+                NotificationCenter.default.post(name: Self.featureMessagePresentationDidChange, object: nil)
+            }
+        }
+    }
 
     @UserDefault(key: Keys.forceEmojiTab.rawValue)
     public var forceEmojiTab: Bool
@@ -1459,7 +1614,13 @@ public class RGSimpleSettings {
     public var forceBuiltInMic: Bool
     
     @UserDefault(key: Keys.secondsInMessages.rawValue)
-    public var secondsInMessages: Bool
+    public var secondsInMessages: Bool { // MARK: Regram — redraw open chats.
+        didSet {
+            if secondsInMessages != oldValue {
+                NotificationCenter.default.post(name: Self.featureMessagePresentationDidChange, object: nil)
+            }
+        }
+    }
     
     @UserDefault(key: Keys.hideChannelBottomButton.rawValue)
     public var hideChannelBottomButton: Bool
@@ -1485,6 +1646,7 @@ public class RGSimpleSettings {
     /// notification a newly added rule would not take effect until some unrelated update happened
     /// to arrive.
     public static let contentFiltersDidChangeNotification = Notification.Name("RGSimpleSettings.contentFiltersDidChange")
+    public static let hideStoriesDidChangeNotification = Notification.Name("RGSimpleSettings.hideStoriesDidChange")
 
     private func notifyContentFiltersChanged(postNotification: Bool = true) {
         self.contentFilterCacheLock.lock()
@@ -1728,9 +1890,14 @@ public class RGSimpleSettings {
     @UserDefault(key: Keys.antiRevokePeerIds.rawValue, userDefaults: APP_GROUP_USER_DEFAULTS ?? .standard, isShared: true)
     public var antiRevokePeerIdsRaw: [String]
 
-    /// Deletions are checked per message, so the decoded set is memoised.
+    // MARK: Regram — per-chat exclusions while global anti-revoke is enabled.
+    @UserDefault(key: Keys.antiRevokeDisabledPeerIds.rawValue, userDefaults: APP_GROUP_USER_DEFAULTS ?? .standard, isShared: true)
+    public var antiRevokeDisabledPeerIdsRaw: [String]
+
+    /// Deletions are checked per message, so the decoded sets are memoised.
     private let antiRevokeCacheLock = NSLock()
     private var cachedAntiRevokePeerIds: Set<Int64>?
+    private var cachedAntiRevokeDisabledPeerIds: Set<Int64>?
 
     public var antiRevokePeerIds: Set<Int64> {
         get {
@@ -1751,27 +1918,60 @@ public class RGSimpleSettings {
         }
     }
 
+    public var antiRevokeDisabledPeerIds: Set<Int64> {
+        get {
+            self.antiRevokeCacheLock.lock()
+            defer { self.antiRevokeCacheLock.unlock() }
+            if let cached = self.cachedAntiRevokeDisabledPeerIds {
+                return cached
+            }
+            let decoded = Set(self.antiRevokeDisabledPeerIdsRaw.compactMap { Int64($0) })
+            self.cachedAntiRevokeDisabledPeerIds = decoded
+            return decoded
+        }
+        set {
+            self.antiRevokeCacheLock.lock()
+            self.antiRevokeDisabledPeerIdsRaw = newValue.map { String($0) }
+            self.cachedAntiRevokeDisabledPeerIds = newValue
+            self.antiRevokeCacheLock.unlock()
+        }
+    }
+
     /// Whether anti-revoke applies anywhere, so a deletion can take the upstream path untouched
     /// when it does not.
     public var isAntiRevokeActive: Bool {
         return self.antiRevoke || !self.antiRevokePeerIds.isEmpty
     }
 
-    /// Whether messages revoked in `peerId` are kept: on for every chat, or for this one.
+    /// Whether messages revoked in `peerId` are kept: globally on unless excluded, or explicitly enabled.
     public func isAntiRevokeEnabled(forPeer peerId: Int64) -> Bool {
-        return self.antiRevoke || self.antiRevokePeerIds.contains(peerId)
+        if self.antiRevoke {
+            return !self.antiRevokeDisabledPeerIds.contains(peerId)
+        }
+        return self.antiRevokePeerIds.contains(peerId)
     }
 
     public func setAntiRevokeEnabled(_ enabled: Bool, forPeer peerId: Int64) {
         self.preferenceMutationLock.lock()
-        var ids = self.antiRevokePeerIds
-        if enabled {
-            ids.insert(peerId)
+        if self.antiRevoke {
+            var disabled = self.antiRevokeDisabledPeerIds
+            if enabled {
+                disabled.remove(peerId)
+            } else {
+                disabled.insert(peerId)
+            }
+            self.antiRevokeDisabledPeerIds = disabled
         } else {
-            ids.remove(peerId)
+            var ids = self.antiRevokePeerIds
+            if enabled {
+                ids.insert(peerId)
+            } else {
+                ids.remove(peerId)
+            }
+            self.antiRevokePeerIds = ids
         }
-        self.antiRevokePeerIds = ids
         self.preferenceMutationLock.unlock()
+        NotificationCenter.default.post(name: Self.revokedMarkerDidChange, object: nil)
     }
 
     /// Appends a rule, ignoring exact duplicates (same pattern, mode, exception kind and scope).
@@ -1906,7 +2106,13 @@ public class RGSimpleSettings {
 
     // MARK: Regram — append the message id to the timestamp of group and channel messages.
     @UserDefault(key: Keys.showMessageId.rawValue)
-    public var showMessageId: Bool
+    public var showMessageId: Bool { // MARK: Regram — redraw open chats.
+        didSet {
+            if showMessageId != oldValue {
+                NotificationCenter.default.post(name: Self.featureMessagePresentationDidChange, object: nil)
+            }
+        }
+    }
 
     // MARK: Regram — automatic reveal is separate from each message's manual reveal state.
     public static let spoilerSettingsDidChange = Notification.Name("Regram.SpoilerSettingsDidChange")
@@ -1922,7 +2128,13 @@ public class RGSimpleSettings {
 
     // MARK: Regram — show when a forwarded message was originally sent, next to its source.
     @UserDefault(key: Keys.showForwardedMessageDate.rawValue)
-    public var showForwardedMessageDate: Bool
+    public var showForwardedMessageDate: Bool { // MARK: Regram — redraw open chats.
+        didSet {
+            if showForwardedMessageDate != oldValue {
+                NotificationCenter.default.post(name: Self.featureMessagePresentationDidChange, object: nil)
+            }
+        }
+    }
     
     @UserDefault(key: Keys.pinnedMessageNotifications.rawValue, userDefaults: APP_GROUP_USER_DEFAULTS ?? .standard, isShared: true)
     public var pinnedMessageNotifications: String

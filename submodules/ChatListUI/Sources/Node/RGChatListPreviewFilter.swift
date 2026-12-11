@@ -293,7 +293,8 @@ final class RGChatListPreviewSubstitution {
                 storyStats: item.storyStats,
                 displayAsTopicList: item.displayAsTopicList,
                 isPremiumRequiredToMessage: item.isPremiumRequiredToMessage,
-                mediaDraftContentType: item.mediaDraftContentType
+                mediaDraftContentType: item.mediaDraftContentType,
+                isSpam: item.isSpam
             )
         }
 
@@ -317,5 +318,75 @@ final class RGChatListPreviewSubstitution {
             type: update.type,
             scrollPosition: update.scrollPosition
         )
+    }
+}
+
+// MARK: Regram — shared preview-filter pipeline for both legacy ChatListNode and ChatListV2PageData.
+public final class RGChatListPreviewFilterPipeline {
+    private let queue: Queue
+    private let previewSubstitution: RGChatListPreviewSubstitution
+    private let adPreview: RGChatListAdPreview
+    private let loadingState = RGChatListLoadingState()
+
+    public init(context: AccountContext, queue: Queue) {
+        self.queue = queue
+        self.previewSubstitution = RGChatListPreviewSubstitution(context: context, queue: queue)
+        self.adPreview = RGChatListAdPreview(context: context, queue: queue)
+    }
+
+    public func apply(to update: ChatListNodeViewUpdate) -> Signal<ChatListNodeViewUpdate, NoError> {
+        var first = true
+        let queue = self.queue
+        let previewSubstitution = self.previewSubstitution
+        let adPreview = self.adPreview
+        return (Signal<Void, NoError>.single(()) |> then(rgContentFilterSettingsDidChange() |> deliverOn(queue)))
+        |> mapToSignal { _ -> Signal<ChatListNodeViewUpdate, NoError> in
+            let value = first ? update : ChatListNodeViewUpdate(list: update.list, type: .Generic, scrollPosition: nil)
+            first = false
+            return previewSubstitution.apply(to: value)
+            |> mapToSignal { adPreview.apply(to: $0) }
+        }
+        |> rgChatListPreviewUpdates()
+    }
+
+    public func apply(to updates: Signal<ChatListNodeViewUpdate, NoError>, filter: ChatListFilter?) -> Signal<ChatListNodeViewUpdate, NoError> {
+        let loadingState = self.loadingState
+        return updates
+        |> map { loadingState.apply(to: $0, filter: filter) }
+        |> mapToSignal { [self] update in
+            self.apply(to: update)
+        }
+        |> rgDeduplicateChatListUpdates()
+    }
+
+    // MARK: Regram — expose raw Postbox indices alongside substituted display rows so ChatListV2
+    // paging always anchors on real Postbox indices rather than clamped visual-order indices.
+    public func applyPreservingRawIndices(to updates: Signal<ChatListNodeViewUpdate, NoError>, filter: ChatListFilter?) -> Signal<(ChatListNodeViewUpdate, [EnginePeer.Id: EngineChatList.Item.Index]), NoError> {
+        let loadingState = self.loadingState
+        return updates
+        |> map { loadingState.apply(to: $0, filter: filter) }
+        |> mapToSignal { [self] update in
+            var rawIndices: [EnginePeer.Id: EngineChatList.Item.Index] = [:]
+            rawIndices.reserveCapacity(update.list.items.count)
+            for item in update.list.items {
+                if case let .chatList(peerId) = item.id {
+                    rawIndices[peerId] = item.index
+                }
+            }
+            return self.apply(to: update)
+            |> map { ($0, rawIndices) }
+        }
+        |> { signal in
+            Signal { subscriber in
+                var previous: EngineChatList?
+                return signal.start(next: { update, rawIndices in
+                    if let previous, previous == update.list, update.type == .Generic, update.scrollPosition == nil {
+                        return
+                    }
+                    previous = update.list
+                    subscriber.putNext((update, rawIndices))
+                }, completed: { subscriber.putCompletion() })
+            }
+        }
     }
 }
