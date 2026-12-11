@@ -3,7 +3,9 @@ from pathlib import Path
 import http.server,json,subprocess,tempfile,threading,time
 root=Path(__file__).resolve().parents[3]
 requests=[]
+question_requests=[]
 chunk_requests=[]
+chunk_question_requests=[]
 recursive_requests=[]
 cancel_requests=[]
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -14,6 +16,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
    chunk_requests.append((body,dict(self.headers)))
    idx=len(chunk_requests)
    payload={'choices':[{'message':{'content': 'final merged summary' if '[Part 1/3]' in json.dumps(body) else f'partial #{idx}'}}]}
+   status=200
+  elif self.path=='/chunked-question':
+   chunk_question_requests.append(body)
+   idx=len(chunk_question_requests)
+   payload={'choices':[{'message':{'content': 'focused merged summary' if '[Part 1/3]' in json.dumps(body) else f'focused partial #{idx}'}}]}
+   status=200
+  elif self.path=='/question':
+   question_requests.append(body)
+   payload={'choices':[{'message':{'content':'focused summary'}}]}
    status=200
   elif self.path=='/recursive':
    recursive_requests.append(body)
@@ -103,6 +114,39 @@ import SwiftSignalKit
   .completed("recursive final summary")
  ])
 
+ // One-time question placeholder & prompt expansion checks
+ let defaultTpl = "Summarize in @toLang.\\n\\n@text"
+ precondition(rgLLMSummaryUserPrompt(template: defaultTpl, text: "hello", toLang: "en", question: nil) == "Summarize in English.\\n\\nhello")
+ precondition(rgLLMSummaryUserPrompt(template: defaultTpl, text: "hello", toLang: "en", question: "   \\n ") == "Summarize in English.\\n\\nhello")
+ let defaultFocused = rgLLMSummaryUserPrompt(template: defaultTpl, text: "hello", toLang: "en", question: "What is the release date?")
+ precondition(defaultFocused == "Summarize in English.\\n\\nFocus specifically on answering this question based on the messages:\\nWhat is the release date?\\n\\nhello")
+
+ let customTpl = "Summarize in @toLang.\\n@question\\n\\n@text"
+ precondition(rgLLMSummaryUserPrompt(template: customTpl, text: "hello", toLang: "en", question: "Focus on pricing") == "Summarize in English.\\nFocus on pricing\\n\\nhello")
+ precondition(rgLLMSummaryUserPrompt(template: customTpl, text: "hello", toLang: "en", question: nil) == "Summarize in English.\\n\\nhello")
+
+ let inlineTpl = "Summarize in @toLang. Question: @question\\n\\n@text"
+ precondition(rgLLMSummaryUserPrompt(template: inlineTpl, text: "hello", toLang: "en", question: "API limits") == "Summarize in English. Question: API limits\\n\\nhello")
+ precondition(rgLLMSummaryUserPrompt(template: inlineTpl, text: "hello", toLang: "en", question: "") == "Summarize in English. Question:\\n\\nhello")
+
+ let noTextTpl = "Summarize in @toLang"
+ precondition(rgLLMSummaryUserPrompt(template: noTextTpl, text: "hello", toLang: "en", question: "Budget?") == "Summarize in English\\n\\nFocus specifically on answering this question based on the messages:\\nBudget?\\n\\nhello")
+
+ // Single-pass anti-injection: placeholders inside question or text must never re-expand
+ let safePrompt = rgLLMSummaryUserPrompt(template: customTpl, text: "msg mentions @question and @toLang", toLang: "en", question: "check @text and @toLang")
+ precondition(safePrompt == "Summarize in English.\\ncheck @text and @toLang\\n\\nmsg mentions @question and @toLang")
+
+ // Single request with focusQuestion
+ let qDone=DispatchSemaphore(value:0);var qVal=""
+ let qConfig=RGLLMTranslationConfiguration(format:.openai,baseURL:base,endpoint:"/question",apiKey:"SYNTHETIC-SECRET",model:"independent-summary-model",prompt:"Summarize in @toLang.\\nFocus: @question\\n\\n@text",temperature:0.3)
+ let qd=llmSummarize("alpha\\n---\\nbeta",language:"en",configuration:qConfig,focusQuestion:"Who owns deployment?").start(next:{qVal=$0},error:{fatalError($0.message)},completed:{qDone.signal()})
+ precondition(qDone.wait(timeout:.now()+10) == .success && qVal=="focused summary");qd.dispose()
+
+ // Multi-batch Map-Reduce with focusQuestion propagates into every map chunk and final merge
+ let cqDone=DispatchSemaphore(value:0);var cqVal=""
+ let cqd=llmSummarize(threeMessages,language:"en",configuration:config(.openai,"/chunked-question"),maxChunkBytes:4096,maxTotalBytes:2000000,focusQuestion:"Which dates were confirmed?").start(next:{cqVal=$0},error:{fatalError($0.message)},completed:{cqDone.signal()})
+ precondition(cqDone.wait(timeout:.now()+10) == .success && cqVal=="focused merged summary");cqd.dispose()
+
  // Mid-batch cancellation stops subsequent chunks
  let firstBatchStarted=DispatchSemaphore(value:0);var cancelEvents:[RGSummaryEvent]=[]
  let cancelDisp=llmSummarizeWithProgress(threeMessages,language:"en",configuration:config(.openai,"/slow-cancel"),maxChunkBytes:4096,maxTotalBytes:2000000).start(next:{ ev in cancelEvents.append(ev); firstBatchStarted.signal() },error:{fatalError($0.message)})
@@ -126,7 +170,13 @@ import SwiftSignalKit
   assert len(chunk_requests)==4
   merge_prompt=json.dumps(chunk_requests[3][0])
   assert '[Part 1/3]' in merge_prompt and '[Part 2/3]' in merge_prompt and '[Part 3/3]' in merge_prompt and 'Summarize in English:' in merge_prompt
+  assert len(question_requests)==1
+  q_body=json.dumps(question_requests[0])
+  assert 'Focus: Who owns deployment?' in q_body and 'alpha' in q_body
+  assert len(chunk_question_requests)==4
+  for idx,req in enumerate(chunk_question_requests):
+   assert 'Which dates were confirmed?' in json.dumps(req), f'missing focusQuestion in chunk request #{idx}'
   assert len(recursive_requests)==7
   assert len(cancel_requests)==1
-  print('Fixture server verified single requests, 4-call Map-Reduce, 7-call recursive reduce, mid-batch cancellation, and zero key leaks.')
+  print('Fixture server verified single requests, @question focus prompts, 4-call Map-Reduce (with and without focus question), 7-call recursive reduce, mid-batch cancellation, and zero key leaks.')
 finally:server.shutdown();server.server_close()

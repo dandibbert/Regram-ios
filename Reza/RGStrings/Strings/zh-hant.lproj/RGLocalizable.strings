@@ -918,7 +918,7 @@
 "Summary.Title" = "訊息摘要介面";
 "Summary.Action" = "摘要訊息";
 "Summary.ConnectionNotice" = "訊息摘要使用獨立介面與金鑰，不讀取翻譯設定。金鑰僅儲存在本機鑰匙圈。";
-"Summary.PromptNotice" = "@text 為所選訊息，@toLang 為應用程式語言。不自動附帶其他聊天內容或媒體。";
+"Summary.PromptNotice" = "@text 為所選訊息，@toLang 為應用程式語言，@question 為本次提問（選填；未填寫佔位符時會自動附帶）。不自動附帶其他聊天內容或媒體。";
 "Summary.UploadNotice" = "點選「傳送並摘要」後，會將上方所選文字傳送至設定的介面。不額外附帶圖片、語音、帳號資訊及未選取訊息。服務可能收費。";
 "Summary.Selected" = "所選文字訊息數：";
 "Summary.Configure" = "設定摘要介面";
@@ -973,6 +973,12 @@
 "Summary.ProgressChunk" = "正在分段摘要（第 %d / %d 批）…";
 "Summary.ProgressMerge" = "正在合併各段摘要…";
 "Summary.ProgressMergeBatch" = "正在合併摘要（第 %d / %d 批）…";
+"Summary.QuestionHeader" = "本次提問（選填）";
+"Summary.QuestionPlaceholder" = "例如：想重點了解這段時間關於某個話題的討論、結論或資訊…";
+"Summary.QuestionNotice" = "僅用於本次摘要，不會修改已儲存的預設提示詞；也可在自訂提示詞中使用 @question 指定插入位置。";
+"Summary.QuestionClear" = "清除本次提問";
+"Summary.ExportMessages" = "匯出已取得的訊息";
+"Summary.ExportFailed" = "匯出訊息失敗。";
 "DNSDiagnostics.Title" = "DNS 與 IP 解析測試";
 "DNSDiagnostics.Host" = "測試網域或 IP";
 "DNSDiagnostics.Start" = "開始解析測試";

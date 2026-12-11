@@ -95,6 +95,7 @@ private struct RGSummaryRangeView: View {
     @ObservedObject var loader: RGSummaryRangeLoader
     let selectedMessages: [Message]
     let open: ([Message]) -> Void
+    let export: ([Message]) -> Void
     @State private var preset = "hour"
     @State private var start = Date().addingTimeInterval(-3600)
     @State private var end = Date()
@@ -151,6 +152,7 @@ private struct RGSummaryRangeView: View {
                         : "\(loader.messages.count)"
                     Text("Summary.Selected".i18n(lang) + " " + selectedSummary)
                     Button("Summary.ReviewRange".i18n(lang)) { open(loader.messages) }
+                    Button("Summary.ExportMessages".i18n(lang)) { export(loader.messages) }
                 }
             }
             if !selectedMessages.isEmpty { RGSettingsSection { Button("Summary.OnlySelected".i18n(lang)) { open(selectedMessages) } } }
@@ -216,6 +218,14 @@ public func rgMessageSummaryRangeController(context: AccountContext, peerId: Pee
             }
             guard let result = rgMessageSummaryController(context: context, messages: messages, permitsTimeRange: true) else { return }
             (controller?.navigationController as? NavigationController)?.pushViewController(result)
+        })
+    }, export: { [weak controller] messages in
+        let _ = (isPeerCopyProtected() |> deliverOnMainQueue).startStandalone(next: { isProtected in
+            guard !isProtected else {
+                loader.errorKey = "Summary.ProtectedChat"
+                return
+            }
+            rgPresentSummaryMessagesExport(context: context, controller: controller, messages: messages)
         })
     }) }
     controller.bind(controller: UIHostingController(rootView: view, ignoreSafeArea: true)); return controller

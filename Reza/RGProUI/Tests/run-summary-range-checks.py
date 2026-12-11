@@ -8,6 +8,8 @@ with tempfile.TemporaryDirectory(prefix='regram-summary-range-') as directory:
  subprocess.run(['xcrun','swiftc','-swift-version','5','-emit-library','-emit-module','-module-name','SwiftSignalKit']+[str(p) for p in sources]+['-emit-module-path',str(work/'SwiftSignalKit.swiftmodule'),'-o',str(work/'libSwiftSignalKit.dylib')],check=True,capture_output=True)
  source=(root/'Reza/RGProUI/Sources/RGMessageSummaryRangeController.swift').read_text()
  a=source.index('private final class RGSummaryRangeLoader');b=source.index('\nprivate struct RGSummaryRangeView',a)
+ summary_source=(root/'Reza/RGProUI/Sources/RGMessageSummaryController.swift').read_text()
+ ea=summary_source.index('struct RGSummaryExportEntry');eb=summary_source.index('\nprivate func rgMessageExcludedFromSummary',ea)
  adapter='''import Foundation
 import Combine
 import SwiftSignalKit
@@ -66,10 +68,22 @@ final class RGSimpleSettings {static let shared=RGSimpleSettings();var messageSu
   load();wait{!loader!.loading};precondition(loader!.errorKey=="Summary.RangeFailed")
   load();wait{context.engine.messages.pending != nil};loader!.cancel();context.engine.messages.pending?.putNext((.init(messages:[one],completed:true),.init(cursor:1)));precondition(loader!.messages.isEmpty && !loader!.loading && context.engine.messages.cancelled>0)
   weak var weakLoader=loader;loader=nil;wait{weakLoader==nil}
-  print("Production summary range checks passed: opt-in, chat/topic date bounds, paginated deduplication, lower-bound early stop, protected/ephemeral exclusion, UTF-8 budget, stalled paging, cancellation and release.")
+
+  // Production message export formatting & filename checks
+  let utc = TimeZone(secondsFromGMT: 0)!
+  let exportText = rgFormatSummaryExportText([
+   RGSummaryExportEntry(timestamp: 1700000000, sender: "Alice", text: "Line 1\\nLine 2"),
+   RGSummaryExportEntry(timestamp: 1700000060, sender: "   ", text: "Anonymous note"),
+   RGSummaryExportEntry(timestamp: 1700000120, sender: nil, text: "Channel post")
+  ], timeZone: utc)
+  precondition(exportText == "[2023-11-14 22:13:20] Alice\\nLine 1\\nLine 2\\n\\n---\\n\\n[2023-11-14 22:14:20]\\nAnonymous note\\n\\n---\\n\\n[2023-11-14 22:15:20]\\nChannel post", "Unexpected export format: \\(exportText)")
+  let filename = rgSummaryExportFilename(date: Date(timeIntervalSince1970: 1700000000), timeZone: utc)
+  precondition(filename == "Reza-messages-20231114-221320.txt", "Unexpected filename: \\(filename)")
+
+  print("Production summary range and export checks passed: opt-in, chat/topic date bounds, paginated deduplication, lower-bound early stop, protected/ephemeral exclusion, UTF-8 budget, stalled paging, cancellation, release, and export formatting.")
  }
 }
 '''.replace('\\\\.id','\\.id')
- (work/'Checks.swift').write_text(adapter+source[a:b]+tests)
+ (work/'Checks.swift').write_text(adapter+source[a:b]+'\n'+summary_source[ea:eb]+tests)
  subprocess.run(['xcrun','swiftc','-swift-version','5','-parse-as-library','-I',str(work),'-L',str(work),'-lSwiftSignalKit','-Xlinker','-rpath','-Xlinker',str(work),str(work/'Checks.swift'),'-o',str(work/'checks')],check=True)
  subprocess.run([str(work/'checks')],check=True,timeout=30)

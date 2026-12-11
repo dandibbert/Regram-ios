@@ -920,7 +920,7 @@
 "Summary.Title" = "消息总结接口";
 "Summary.Action" = "总结消息";
 "Summary.ConnectionNotice" = "消息总结使用独立接口与密钥，不读取翻译接口配置。密钥只保存在本机钥匙串。";
-"Summary.PromptNotice" = "@text 为所选消息，@toLang 为应用语言。只发送主动选择的文字，不自动附带聊天上下文或媒体。";
+"Summary.PromptNotice" = "@text 为所选消息，@toLang 为应用语言，@question 为本次提问（可选；未填写占位符时会自动附带）。只发送主动选择的文字，不自动附带聊天上下文或媒体。";
 "Summary.UploadNotice" = "点击「发送并总结」后，会将上方所选消息的文字发送到你配置的接口。不额外附带图片、语音、账号信息和未选中的消息。服务可能收费。";
 "Summary.Selected" = "所选文字消息数：";
 "Summary.Configure" = "配置总结接口";
@@ -975,6 +975,12 @@
 "Summary.ProgressChunk" = "正在分段总结（第 %d / %d 批）…";
 "Summary.ProgressMerge" = "正在合并各段总结…";
 "Summary.ProgressMergeBatch" = "正在合并总结（第 %d / %d 批）…";
+"Summary.QuestionHeader" = "本次提问（可选）";
+"Summary.QuestionPlaceholder" = "例如：想重点了解这段时间关于某个话题的讨论、结论或信息…";
+"Summary.QuestionNotice" = "仅用于本次总结，不会修改已保存的默认提示词；也可以在自定义提示词中使用 @question 指定插入位置。";
+"Summary.QuestionClear" = "清空本次提问";
+"Summary.ExportMessages" = "导出已获取的消息";
+"Summary.ExportFailed" = "导出消息失败。";
 "DNSDiagnostics.Title" = "DNS 与 IP 解析测试";
 "DNSDiagnostics.Host" = "测试域名或 IP";
 "DNSDiagnostics.Start" = "开始解析测试";

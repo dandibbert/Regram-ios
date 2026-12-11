@@ -12,7 +12,36 @@ import RGStrings
 import RGSettingsUI
 import RGGTranslate
 import SwiftSignalKit
+import LocalizedPeerData
+import UndoUI
 import TranslateUI // MARK: Regram
+
+struct RGSummaryExportEntry: Equatable {
+    let timestamp: Int32
+    let sender: String?
+    let text: String
+}
+
+func rgFormatSummaryExportText(_ entries: [RGSummaryExportEntry], timeZone: TimeZone = .current) -> String {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.timeZone = timeZone
+    formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+    return entries.map { entry in
+        let dateText = formatter.string(from: Date(timeIntervalSince1970: Double(entry.timestamp)))
+        let sender = entry.sender?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let header = sender.isEmpty ? "[\(dateText)]" : "[\(dateText)] \(sender)"
+        return "\(header)\n\(entry.text)"
+    }.joined(separator: "\n\n---\n\n")
+}
+
+func rgSummaryExportFilename(date: Date = Date(), timeZone: TimeZone = .current) -> String {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.timeZone = timeZone
+    formatter.dateFormat = "yyyyMMdd-HHmmss"
+    return "Reza-messages-\(formatter.string(from: date)).txt"
+}
 
 private func rgMessageExcludedFromSummary(_ message: Message) -> Bool {
     if message.id.peerId.namespace == Namespaces.Peer.SecretChat || message.containsSecretMedia || message.isCopyProtected() || message.flags.contains(.CopyProtected) {
@@ -32,6 +61,51 @@ private func rgMessageExcludedFromSummary(_ message: Message) -> Bool {
     return false
 }
 
+func rgExportableSummaryMessages(_ messages: [Message]) -> [Message] {
+    return messages.sorted { $0.index < $1.index }.filter { !rgMessageExcludedFromSummary($0) && !$0.rgTextContent.isEmpty }
+}
+
+func rgPresentSummaryMessagesExport(context: AccountContext, controller: ViewController?, messages: [Message]) {
+    let exportable = rgExportableSummaryMessages(messages)
+    guard !exportable.isEmpty, let controller else { return }
+    let data = context.sharedContext.currentPresentationData.with { $0 }
+    let entries = exportable.map { message -> RGSummaryExportEntry in
+        let peer = message.author ?? message.peers[message.id.peerId]
+        let sender = peer.map { EnginePeer($0).displayTitle(strings: data.strings, displayOrder: data.nameDisplayOrder) }
+        return RGSummaryExportEntry(timestamp: message.timestamp, sender: sender, text: message.rgTextContent)
+    }
+    let lang = data.strings.rgLanguageCode
+    DispatchQueue.global(qos: .userInitiated).async { [weak controller] in
+        let content = rgFormatSummaryExportText(entries)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("reza-messages-" + UUID().uuidString)
+        let file = directory.appendingPathComponent(rgSummaryExportFilename())
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try Data(content.utf8).write(to: file, options: .atomic)
+        } catch {
+            try? FileManager.default.removeItem(at: directory)
+            DispatchQueue.main.async { [weak controller] in
+                guard let controller else { return }
+                let current = context.sharedContext.currentPresentationData.with { $0 }
+                controller.present(UndoOverlayController(presentationData: current, content: .info(title: nil, text: "Summary.ExportFailed".i18n(lang), timeout: nil, customUndoText: nil), elevatedLayout: false, action: { _ in false }), in: .window(.root))
+            }
+            return
+        }
+        DispatchQueue.main.async { [weak controller] in
+            guard let controller, var presenter = controller.view.window?.rootViewController else {
+                try? FileManager.default.removeItem(at: directory)
+                return
+            }
+            while let next = presenter.presentedViewController { presenter = next }
+            let share = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+            share.popoverPresentationController?.sourceView = presenter.view
+            share.popoverPresentationController?.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
+            share.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: directory) }
+            presenter.present(share, animated: true)
+        }
+    }
+}
+
 private struct RGMessageSummaryView: View {
     @Environment(\.lang) private var lang
     @Environment(\.rgSettingsColors) private var colors
@@ -39,9 +113,12 @@ private struct RGMessageSummaryView: View {
     let count: Int
     let summaryLanguage: String
     let configure: () -> Void
+    let exportMessages: () -> Void
+    let dismissKeyboard: () -> Void
     @State private var busy = false
     @State private var stage: RGSummaryStage?
     @State private var chunkMaxBytes = RGSimpleSettings.shared.summaryChunkMaxBytes
+    @State private var question = ""
     @State private var result = ""
     @State private var errorText = ""
     @State private var request = MetaDisposable()
@@ -86,7 +163,7 @@ private struct RGMessageSummaryView: View {
 
     var body: some View {
         RGSettingsList {
-            RGSettingsSection(footer: Text("Summary.UploadNotice".i18n(lang))) {
+            RGSettingsSection {
                 Text("Summary.Selected".i18n(lang) + " \(count)")
                 if totalBytes > 0 && totalBytes <= rgSummaryMaxTotalBytes {
                     if plannedChunkCount > 1 {
@@ -98,8 +175,28 @@ private struct RGMessageSummaryView: View {
                     }
                 }
                 Text(text).lineLimit(12).foregroundColor(colors.secondary)
-                Button("Summary.Configure".i18n(lang), action: configure)
+                Button("Summary.ExportMessages".i18n(lang), action: exportMessages).disabled(text.isEmpty)
+            }
+            RGSettingsSection(header: Text("Summary.QuestionHeader".i18n(lang)), footer: Text("Summary.QuestionNotice".i18n(lang))) {
+                ZStack(alignment: .topLeading) {
+                    RGSettingsTextEditor(text: $question)
+                        .frame(minHeight: 72)
+                        .disabled(busy)
+                    if question.isEmpty {
+                        Text("Summary.QuestionPlaceholder".i18n(lang))
+                            .foregroundColor(colors.secondary)
+                            .padding(.top, 8)
+                            .padding(.leading, 5)
+                            .allowsHitTesting(false)
+                    }
+                }
+                if !question.isEmpty {
+                    Button("Summary.QuestionClear".i18n(lang)) { question = "" }.disabled(busy)
+                }
+            }
+            RGSettingsSection(footer: Text("Summary.UploadNotice".i18n(lang))) {
                 Button("Summary.Start".i18n(lang), action: start).disabled(busy || text.isEmpty || totalBytes > rgSummaryMaxTotalBytes)
+                Button("Summary.Configure".i18n(lang), action: configure)
                 if totalBytes > rgSummaryMaxTotalBytes { Text("Summary.TooLarge".i18n(lang)).foregroundColor(colors.secondary) }
             }
             if busy {
@@ -127,13 +224,14 @@ private struct RGMessageSummaryView: View {
     }
     private func start() {
         guard RGSimpleSettings.shared.messageSummaryEnabled else { return }
+        dismissKeyboard()
         let settings = RGSimpleSettings.shared
         chunkMaxBytes = settings.summaryChunkMaxBytes
         let configuration = RGLLMTranslationConfiguration(format: RGLLMAPIFormat(rawValue: settings.summaryLLMAPIFormat) ?? .openai, baseURL: settings.summaryLLMBaseURL, endpoint: settings.summaryLLMEndpoint, apiKey: settings.summaryLLMAPIKey, model: settings.summaryLLMModel, prompt: settings.summaryLLMPrompt, temperature: Double(settings.summaryLLMTemperatureTenthsValue) / 10)
         guard !configuration.model.isEmpty else { configure(); return }
         errorText = ""; busy = true
         stage = plannedChunkCount > 1 ? .chunk(index: 1, total: plannedChunkCount) : .single
-        request.set((llmSummarizeWithProgress(text, language: summaryLanguage, configuration: configuration, maxChunkBytes: chunkMaxBytes, maxTotalBytes: rgSummaryMaxTotalBytes) |> deliverOnMainQueue).start(next: { event in
+        request.set((llmSummarizeWithProgress(text, language: summaryLanguage, configuration: configuration, maxChunkBytes: chunkMaxBytes, maxTotalBytes: rgSummaryMaxTotalBytes, focusQuestion: question) |> deliverOnMainQueue).start(next: { event in
             switch event {
             case let .progress(nextStage):
                 stage = nextStage
@@ -162,6 +260,10 @@ public func rgMessageSummaryController(context: AccountContext, messages: [Messa
     let view = RGSwiftUIView(legacyController: controller, manageSafeArea: true) {
         RGMessageSummaryView(text: messages.map(\.rgTextContent).joined(separator: "\n\n---\n\n"), count: messages.count, summaryLanguage: summaryLanguage, configure: { [weak controller] in
             (controller?.navigationController as? NavigationController)?.pushViewController(rgLLMSummarySettingsController(context: context))
+        }, exportMessages: { [weak controller] in
+            rgPresentSummaryMessagesExport(context: context, controller: controller, messages: messages)
+        }, dismissKeyboard: { [weak controller] in
+            controller?.view.endEditing(true)
         })
     }
     controller.bind(controller: UIHostingController(rootView: view, ignoreSafeArea: true))
