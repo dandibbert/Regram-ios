@@ -1263,42 +1263,18 @@
 "AppIcon.Name.siamese" = "暹羅貓";
 "AppIcon.Name.tuxedo" = "黑白貓";
 "AppIcon.Name.conversation" = "絮語";
-"AppBadge.Name.conversation" = "絮語";
-
 "AppIcon.Name.gathering" = "合流";
-"AppBadge.Name.gathering" = "合流";
-
 "AppIcon.Name.azure" = "晴空";
-
-"AppBadge.Name.azure" = "晴空";
-
 "AppIcon.Name.iris" = "鳶尾";
-
-"AppBadge.Name.iris" = "鳶尾";
-
 "AppIcon.Name.mint" = "薄荷";
-
-"AppBadge.Name.mint" = "薄荷";
-
 "AppIcon.Name.amber" = "琥珀";
-
-"AppBadge.Name.amber" = "琥珀";
-
 "AppIcon.Name.nebula" = "星河";
 "AppIcon.Name.xchat" = "XChat";
 "AppIcon.Name.telegram" = "Telegram 原版";
-
-"AppBadge.Name.nebula" = "星河";
-
 "AppIcon.Name.jade" = "青嵐";
-
-"AppBadge.Name.jade" = "青嵐";
-
 "AppIcon.Name.classic" = "Regram 經典";
 
 "AppBadge.Name.reza" = "探頭橘貓";
-"AppBadge.Name.regram" = "Regram";
-
 "AppBadge.Name.zhiqiu" = "知秋";
 
 "features.HideTabBarPermissionWarnings.Notice" = "隱藏因系統通知或通訊錄權限關閉而顯示的驚嘆號。未讀數量及其他帳號提醒保留。";
@@ -1424,8 +1400,8 @@
 "AdSamples.Enabled" = "ReSieve";
 "AdSamples.AutomaticNotice" = "ReSieve 辨識中文廣告文字和按鈕，保留正常內容；判定為整則推廣時，連同附帶媒體隱藏。訊息不會上傳。頻道和群組資料頁可個別關閉。";
 "AdSamples.Records" = "過濾記錄與修正";
-"AdSamples.LibraryNotice" = "自動命中的廣告會記錄為「待確認」，重複瀏覽不重複收集。長按漏判訊息，選擇「標記廣告 / 更正過濾」可手動新增；開啟記錄可核對原文、片段和按鈕。向左滑動刪除單條，點「選擇」可批次刪除。";
-"AdSamples.LocalNotice" = "記錄按帳號儲存在本機，不進入系統備份，也不自動上傳。最多保留 10,000 筆，滿後暫停收集；可匯出並刪除舊記錄。公共模型改進隨應用程式更新分發。";
+"AdSamples.LibraryNotice" = "自動命中的廣告會記錄為「待確認」，同一對話內重複內容自動合併計數；達到 10,000 條上限時會自動輪替清理最早的待確認記錄，絕不會自動刪除已確認更正。向左滑動可快速確認或刪除，點「選擇」可全選與批次操作。";
+"AdSamples.LocalNotice" = "記錄按帳號儲存在本機，不進入系統備份，也不自動上傳。最多保留 10,000 筆，滿後自動輪替清理最早的待確認記錄，絕不自動刪除已確認更正。公共模型改進隨應用程式更新分發。";
 "AdSamples.Normal" = "正常";
 "AdSamples.Ad" = "廣告";
 "AdSamples.Uncertain" = "待定";
@@ -1486,3 +1462,382 @@
 "AdSamples.AutomaticSection" = "自動廣告過濾";
 
 "AdSamples.EntryNotice" = "在本機辨識頻道和群組中的廣告，保留正常正文。可查看過濾記錄、修正誤判。下方關鍵字規則獨立生效。";
+
+"Common.OK" = "好";
+
+"AdSamples.ManageSection" = "記錄管理";
+"AdSamples.Filter.All" = "全部";
+"AdSamples.Filter.Empty" = "目前篩選條件下暫無記錄。";
+"AdSamples.SelectAll" = "全選";
+"AdSamples.DeselectAll" = "取消全選";
+"AdSamples.ConfirmAction" = "確認";
+"AdSamples.ConfirmSelected" = "批次確認所選待確認 (%@)";
+"AdSamples.DeleteAllPending" = "一鍵清理全部待確認 (%@)";
+"AdSamples.PerChat.DeleteAllPending" = "清理本對話全部待確認 (%@)";
+"AdSamples.DeleteAllPendingConfirm" = "清理全部 %@ 條待確認記錄？已確認的更正會完整保留並繼續生效。此操作無法復原。";
+"AdSamples.PerChat.DeleteAllPendingConfirm" = "清理本對話全部 %@ 條待確認記錄？已確認的更正會完整保留並繼續生效。此操作無法復原。";
+"AdSamples.Scope" = "更正生效範圍";
+"AdSamples.Scope.Message" = "僅此訊息";
+"AdSamples.Scope.Chat" = "目前對話";
+"AdSamples.Scope.Global" = "全域相似";
+"AdSamples.ScopeNotice" = "選擇此更正僅作用於目前訊息、作用於目前對話的相同片段/按鈕，或全域作用於所有對話的相同片段/按鈕。修改範圍或刪除此記錄會立即撤銷。";
+"AdSamples.PerChat.Recording" = "記錄 ReSieve 樣本";
+"AdSamples.PerChat.RecordingNotice" = "開啟「完全豁免此對話」會同時關閉本對話的關鍵字過濾、ReSieve 過濾與樣本記錄。僅關閉「記錄 ReSieve 樣本」時，ReSieve 仍正常過濾但不再儲存本對話的待確認記錄。";
+
+"MessageFilter.ClearAll" = "清空全部規則";
+"MessageFilter.ClearAllConfirm" = "確定要清空全部 %@ 條關鍵字與正規表示式規則嗎？此操作無法復原。";
+"MessageFilter.ImportMode.Title" = "匯入規則方式";
+"MessageFilter.ImportMode.Message" = "檔案包含 %@ 條規則（目前已有 %@ 條）。請選擇與現有規則合併，或覆蓋取代全部現有規則。";
+"MessageFilter.ImportMode.Merge" = "合併至現有規則";
+"MessageFilter.ImportMode.Overwrite" = "覆蓋全部現有規則";
+"MessageFilter.Rule.NameHeader" = "規則名稱 / 備註（選填）";
+"MessageFilter.Rule.NamePlaceholder" = "規則名稱或備註（選填）";
+"MessageFilter.Rule.PatternHeader" = "關鍵字或正規表示式";
+
+"Settings.ShowMutualContact" = "顯示雙向聯絡人標記";
+"Profile.MutualContact.Label" = "聯絡人";
+"Profile.MutualContact.Value" = "雙向聯絡人";
+"Profile.MutualContact.Info" = "你與對方已互相加入為聯絡人。";
+
+"Profile.RezaPro.Title" = "Reza Pro";
+"Profile.RezaPro.SummaryCount" = "%@ 項已設定";
+"Profile.RezaPro.ExemptChat" = "完全豁免此對話（不過濾不記錄）";
+
+"AdSamples.MarkNormalSelected" = "批次標為正常 (%@)";
+"AdSamples.MarkNormalSelectedTitle" = "將 %@ 條記錄標為正常";
+"AdSamples.MarkNormalSelectedMessage" = "請選擇此次正常內容更正的生效範圍。";
+"AdSamples.MarkNormalAction" = "標為正常";
+"AdSamples.ExportSanitizedDataset" = "匯出脫敏訓練資料集";
+"AdSamples.ExportSanitizedDatasetNotice" = "已準備好 %@ 條已審核樣本。網址、@提及、電子郵件、長數字編號與原始連結已於本機等長脫敏，字元區間偏移維持完整。分享前請核對以下脫敏預覽：";
+
+"AppUpdate.AddAltStoreSource" = "加入 AltStore / SideStore 來源";
+"AppUpdate.CopyAltStoreSource" = "複製 AltStore 來源網址";
+"AppUpdate.SourceCopied" = "已複製 AltStore 來源網址：\n%@";
+"AppUpdate.FallbackNotice" = "已透過 Cloudflare 備援來源取得（已通過 SHA-256 校驗）。";
+
+"ContextMenu.ForceForward" = "強制轉發";
+"ForceForward.Preparing" = "正在下載受保護媒體以便轉發…";
+"ForceForward.Done" = "已重新傳送為新訊息";
+"ForceForward.DoneSaved" = "已複製並傳送至收藏訊息";
+"ForceForward.DonePartial" = "已轉發（部分媒體未能下載）";
+"ForceForward.Failed" = "無法下載受保護媒體，強制轉發失敗。";
+"ForceForward.Unsupported" = "所選訊息不支援強制轉發（閱後即焚或不支援的媒體類型）。";
+
+"InactiveChats.Title" = "不活躍群組與頻道清理";
+"InactiveChats.Description" = "檢查並一鍵退出長期不活躍的群組和頻道";
+"InactiveChats.Notice" = "掃描長期無新訊息的群組和頻道。退群前建議先執行「伺服器核驗」，避免本機快取過舊導致誤退；退出本人建立的群組/頻道時絕不會解散。";
+"InactiveChats.Threshold" = "不活躍時長";
+"InactiveChats.Threshold.30" = "超過 30 天";
+"InactiveChats.Threshold.90" = "超過 90 天";
+"InactiveChats.Threshold.180" = "超過 180 天";
+"InactiveChats.Threshold.365" = "超過 1 年";
+"InactiveChats.Filter" = "對話類型";
+"InactiveChats.Filter.All" = "全部";
+"InactiveChats.Filter.Groups" = "僅群組";
+"InactiveChats.Filter.Channels" = "僅頻道";
+"InactiveChats.IncludeArchived" = "包含已封存對話";
+"InactiveChats.Search" = "依名稱或 @使用者名稱篩選";
+"InactiveChats.Summary" = "符合 %@ 個不活躍對話（共掃描 %@ 個）";
+"InactiveChats.HolesNotice" = "本機對話列表尚有未同步空洞。建議先執行伺服器核驗，或在聊天列表向下捲動載入更早對話。";
+"InactiveChats.VerifiedSummary" = "已向伺服器核驗 %@ 個對話（其中 %@ 個實際仍活躍，已移出列表）。";
+"InactiveChats.VerifyServer" = "伺服器核驗目前列表";
+"InactiveChats.Rescan" = "重新掃描本機對話";
+"InactiveChats.SelectSafe" = "全選安全項目";
+"InactiveChats.ClearSelection" = "取消全選";
+"InactiveChats.LeaveSelected" = "一鍵退出所選 (%@)";
+"InactiveChats.Scanning" = "正在掃描群組與頻道…";
+"InactiveChats.Empty" = "目前條件下暫無不活躍的群組或頻道。";
+"InactiveChats.Inspect" = "開啟對話檢查";
+"InactiveChats.Kind.Channel" = "頻道";
+"InactiveChats.Kind.Supergroup" = "超級群";
+"InactiveChats.Kind.Group" = "群組";
+"InactiveChats.NoActivityDate" = "無本機訊息記錄";
+"InactiveChats.DaysAgo" = "%@ 天前（%@）";
+"InactiveChats.Risk.Creator" = "建立者";
+"InactiveChats.Risk.Admin" = "管理員";
+"InactiveChats.Risk.Pinned" = "已置頂";
+"InactiveChats.Risk.Unread" = "未讀 %@";
+"InactiveChats.Tag.Archived" = "已封存";
+"InactiveChats.Tag.Verified" = "已核驗";
+"InactiveChats.Tag.NoLocalHistory" = "無本機記錄";
+"InactiveChats.ConfirmMessage" = "確定退出所選的 %@ 個群組/頻道嗎？僅退出本人帳號，絕不會解散群組或頻道。";
+"InactiveChats.ConfirmRiskWarning" = "包含 %@ 個建立者、管理員、已置頂或有未讀訊息的對話。";
+"InactiveChats.ConfirmUnverifiedWarning" = "有 %@ 個所選對話尚未經過伺服器核驗。";
+"InactiveChats.ConfirmAction" = "確認退出 %@ 個對話";
+"InactiveChats.Done" = "已退出 %@ 個不活躍對話";
+"InactiveChats.DonePartial" = "已退出 %@ 個對話（略過 %@ 個）";
+
+"ReportContent.Title.User" = "檢舉使用者";
+"ReportContent.Title.Bot" = "檢舉機器人";
+"ReportContent.Title.Channel" = "檢舉頻道";
+"ReportContent.Title.Group" = "檢舉群組";
+"ReportContent.Title.Message" = "檢舉訊息";
+"ReportContent.Title.Story" = "檢舉限時動態";
+"ReportContent.Title.Ad" = "檢舉廣告";
+"ReportContent.Comment.Placeholder" = "新增說明";
+"ReportContent.Comment.PlaceholderOptional" = "新增說明（選填）";
+"ReportContent.Comment.Info" = "請告訴我們你選擇的內容有什麼問題，以協助我們處理。";
+"ReportContent.Send" = "送出檢舉";
+"ReportContent.Succeed" = "Telegram 審核團隊將審核你的檢舉，感謝回報！";
+
+"ReportContent.Prompt.Report" = "檢舉";
+"ReportContent.Prompt.Generic" = "此內容有什麼問題？";
+"ReportContent.Prompt.User" = "此使用者有什麼問題？";
+"ReportContent.Prompt.Message" = "此訊息有什麼問題？";
+"ReportContent.Prompt.Messages" = "這些訊息有什麼問題？";
+"ReportContent.Prompt.Channel" = "此頻道有什麼問題？";
+"ReportContent.Prompt.Group" = "此群組有什麼問題？";
+"ReportContent.Prompt.Chat" = "此對話有什麼問題？";
+"ReportContent.Prompt.Bot" = "此機器人有什麼問題？";
+"ReportContent.Prompt.Story" = "此限時動態有什麼問題？";
+"ReportContent.Prompt.Photo" = "此照片有什麼問題？";
+"ReportContent.Prompt.Video" = "此影片有什麼問題？";
+"ReportContent.Prompt.Profile" = "此個人資料有什麼問題？";
+"ReportContent.Prompt.Ad" = "此廣告有什麼問題？";
+"ReportContent.Prompt.Content" = "此內容有什麼問題？";
+"ReportContent.Prompt.Post" = "此貼文有什麼問題？";
+"ReportContent.Prompt.Comment" = "此留言有什麼問題？";
+"ReportContent.Prompt.Sticker" = "此貼圖有什麼問題？";
+"ReportContent.Prompt.WhyGeneric" = "你為什麼要檢舉此內容？";
+"ReportContent.Prompt.WhyUser" = "你為什麼要檢舉此使用者？";
+"ReportContent.Prompt.WhyMessage" = "你為什麼要檢舉此訊息？";
+"ReportContent.Prompt.WhyMessages" = "你為什麼要檢舉這些訊息？";
+"ReportContent.Prompt.WhyChannel" = "你為什麼要檢舉此頻道？";
+"ReportContent.Prompt.WhyGroup" = "你為什麼要檢舉此群組？";
+"ReportContent.Prompt.WhyChat" = "你為什麼要檢舉此對話？";
+"ReportContent.Prompt.WhyBot" = "你為什麼要檢舉此機器人？";
+"ReportContent.Prompt.WhyStory" = "你為什麼要檢舉此限時動態？";
+"ReportContent.Prompt.WhyAd" = "你為什麼要檢舉此廣告？";
+"ReportContent.Prompt.ChooseReason" = "請選擇檢舉原因";
+"ReportContent.Prompt.Specify" = "請進一步說明";
+"ReportContent.Prompt.MoreDetails" = "更多詳情";
+"ReportContent.Prompt.WhereViolation" = "違規內容位於何處？";
+"ReportContent.Prompt.WhatToReport" = "你想要檢舉什麼？";
+"ReportContent.Prompt.ProfilePart" = "涉及個人資料的哪一部分？";
+"ReportContent.Prompt.KindChildAbuse" = "涉及哪類虐待兒童行為？";
+"ReportContent.Prompt.KindViolence" = "涉及哪類暴力內容？";
+"ReportContent.Prompt.KindIllegalGoods" = "涉及哪類非法商品或服務？";
+"ReportContent.Prompt.WhatIsBeingSold" = "對方在販售什麼？";
+"ReportContent.Prompt.KindIllegalAdult" = "涉及哪類非法成人內容？";
+"ReportContent.Prompt.KindPersonalData" = "涉及哪類個人資料？";
+"ReportContent.Prompt.KindScam" = "涉及哪類詐騙或詐欺？";
+"ReportContent.Prompt.KindCopyright" = "涉及哪類版權侵權？";
+"ReportContent.Prompt.WhoseCopyright" = "侵犯了誰的版權？";
+"ReportContent.Prompt.KindSpam" = "涉及哪類垃圾訊息？";
+
+"ReportContent.Option.IDontLikeIt" = "我不喜歡";
+"ReportContent.Option.ChildAbuse" = "虐待兒童";
+"ReportContent.Option.Violence" = "暴力";
+"ReportContent.Option.IllegalGoodsAndServices" = "非法商品與服務";
+"ReportContent.Option.IllegalGoods" = "非法商品";
+"ReportContent.Option.IllegalAdultContent" = "非法成人內容";
+"ReportContent.Option.PersonalData" = "個人資料";
+"ReportContent.Option.PersonalDetails" = "個人隱私資訊";
+"ReportContent.Option.ScamOrFraud" = "詐騙或詐欺";
+"ReportContent.Option.Copyright" = "侵犯版權";
+"ReportContent.Option.Spam" = "垃圾訊息";
+"ReportContent.Option.Other" = "其他";
+"ReportContent.Option.NotIllegalMustTakeDown" = "雖不違法，但必須移除";
+"ReportContent.Option.Pornography" = "色情內容";
+"ReportContent.Option.IllegalDrugs" = "非法毒品";
+"ReportContent.Option.FakeAccount" = "虛假帳號";
+"ReportContent.Option.Fake" = "虛假資訊";
+
+"ReportContent.Target.ProfilePhoto" = "大頭貼照";
+"ReportContent.Target.ProfileVideo" = "個人資料影片";
+"ReportContent.Target.Bio" = "個人簡介";
+"ReportContent.Target.Description" = "簡介描述";
+"ReportContent.Target.Name" = "名稱";
+"ReportContent.Target.Username" = "使用者名稱";
+"ReportContent.Target.NameOrUsername" = "名稱或使用者名稱";
+"ReportContent.Target.Message" = "訊息";
+"ReportContent.Target.Messages" = "聊天訊息";
+"ReportContent.Target.RecentMessages" = "最近訊息";
+"ReportContent.Target.Story" = "限時動態";
+"ReportContent.Target.Stories" = "限時動態";
+"ReportContent.Target.Channel" = "頻道";
+"ReportContent.Target.PersonalChannel" = "個人頻道";
+"ReportContent.Target.EmojiStatus" = "表情狀態";
+"ReportContent.Target.Status" = "狀態";
+"ReportContent.Target.EntireAccount" = "整個帳號";
+"ReportContent.Target.EntireProfile" = "整個個人資料";
+"ReportContent.Target.Profile" = "個人資料";
+"ReportContent.Target.Account" = "帳號";
+"ReportContent.Target.Title" = "標題";
+"ReportContent.Target.GroupPhoto" = "群組頭像";
+"ReportContent.Target.ChannelPhoto" = "頻道頭像";
+"ReportContent.Target.GroupDescription" = "群組簡介";
+"ReportContent.Target.ChannelDescription" = "頻道簡介";
+"ReportContent.Target.Posts" = "貼文";
+"ReportContent.Target.Comments" = "留言";
+
+"ReportContent.ChildAbuse.CSAM" = "兒童性虐待內容";
+"ReportContent.ChildAbuse.Exploitation" = "剝削兒童";
+"ReportContent.ChildAbuse.Grooming" = "誘騙未成年人";
+"ReportContent.ChildAbuse.PhysicalAbuse" = "身體虐待";
+
+"ReportContent.Violence.Terrorism" = "恐怖主義";
+"ReportContent.Violence.PromotingTerrorism" = "宣揚恐怖主義";
+"ReportContent.Violence.TerrorismOrExtremism" = "恐怖主義或極端主義";
+"ReportContent.Violence.CallsForViolence" = "煽動暴力";
+"ReportContent.Violence.Threats" = "暴力威脅";
+"ReportContent.Violence.GraphicViolence" = "血腥暴力";
+"ReportContent.Violence.ExtremeViolence" = "極端暴力";
+"ReportContent.Violence.ViolentContent" = "暴力內容";
+"ReportContent.Violence.OrganizingViolence" = "組織暴力行為";
+"ReportContent.Violence.Extremism" = "暴力極端主義";
+"ReportContent.Violence.AnimalAbuse" = "虐待動物";
+"ReportContent.Violence.SelfHarm" = "自殘";
+"ReportContent.Violence.SuicideOrSelfHarm" = "自殺或自殘";
+"ReportContent.Violence.PromotingSuicide" = "宣揚自殺";
+"ReportContent.Violence.Suicide" = "自殺";
+"ReportContent.Violence.HateSpeech" = "仇恨言論";
+"ReportContent.Violence.Harassment" = "騷擾";
+"ReportContent.Violence.HarassmentOrBullying" = "騷擾或霸凌";
+"ReportContent.Violence.Bullying" = "霸凌";
+"ReportContent.Violence.HumanTrafficking" = "人口販運";
+"ReportContent.Violence.Extortion" = "敲詐勒索";
+"ReportContent.Violence.Blackmail" = "勒索脅迫";
+
+"ReportContent.IllegalGoods.Weapons" = "武器";
+"ReportContent.IllegalGoods.WeaponsOrExplosives" = "武器或爆裂物";
+"ReportContent.IllegalGoods.Drugs" = "毒品";
+"ReportContent.IllegalGoods.FakeDocuments" = "偽造證件";
+"ReportContent.IllegalGoods.CounterfeitMoney" = "偽鈔";
+"ReportContent.IllegalGoods.Hacking" = "駭客攻擊";
+"ReportContent.IllegalGoods.HackingTools" = "駭客工具";
+"ReportContent.IllegalGoods.HackingOrMalware" = "駭客攻擊或惡意軟體";
+"ReportContent.IllegalGoods.Malware" = "惡意軟體";
+"ReportContent.IllegalGoods.Cybercrime" = "網路犯罪";
+"ReportContent.IllegalGoods.StolenData" = "竊取的資料";
+"ReportContent.IllegalGoods.StolenCards" = "遭盜刷信用卡";
+"ReportContent.IllegalGoods.AccountSelling" = "販售帳號";
+"ReportContent.IllegalGoods.FakeReviews" = "虛假評論";
+"ReportContent.IllegalGoods.FakeFollowers" = "買粉服務";
+"ReportContent.IllegalGoods.Gambling" = "賭博";
+"ReportContent.IllegalGoods.IllegalGambling" = "非法賭博";
+"ReportContent.IllegalGoods.Prostitution" = "性交易";
+"ReportContent.IllegalGoods.IllegalServices" = "非法服務";
+"ReportContent.IllegalGoods.OtherGoods" = "其他違禁商品";
+"ReportContent.IllegalGoods.OtherIllegalGoods" = "其他非法商品";
+"ReportContent.IllegalGoods.OtherGoodsOrServices" = "其他非法商品或服務";
+
+"ReportContent.Adult.NonConsensual" = "未經同意的性內容";
+"ReportContent.Adult.RevengePorn" = "報復性色情內容";
+"ReportContent.Adult.Bestiality" = "獸交";
+"ReportContent.Adult.SexualViolence" = "性暴力";
+"ReportContent.Adult.AdultContent" = "成人內容";
+"ReportContent.Adult.ExplicitContent" = "露骨色情內容";
+"ReportContent.Adult.UnsolicitedAdult" = "未經請求的成人內容";
+"ReportContent.Adult.Deepfakes" = "深偽內容";
+"ReportContent.Adult.SexualDeepfakes" = "色情深偽內容";
+
+"ReportContent.PersonalData.PrivateImages" = "私密圖片";
+"ReportContent.PersonalData.PrivatePhotos" = "私密照片";
+"ReportContent.PersonalData.PrivateMedia" = "私密照片或影片";
+"ReportContent.PersonalData.IntimatePhotos" = "隱私照片";
+"ReportContent.PersonalData.PhoneNumber" = "手機號碼";
+"ReportContent.PersonalData.PhoneOrAddress" = "手機號碼或地址";
+"ReportContent.PersonalData.Address" = "地址";
+"ReportContent.PersonalData.HomeAddress" = "住家地址";
+"ReportContent.PersonalData.ContactDetails" = "聯絡方式";
+"ReportContent.PersonalData.Location" = "位置資訊";
+"ReportContent.PersonalData.Passwords" = "密碼";
+"ReportContent.PersonalData.PasswordsOrBanking" = "密碼或銀行資訊";
+"ReportContent.PersonalData.BankingDetails" = "銀行資訊";
+"ReportContent.PersonalData.FinancialData" = "財務資訊";
+"ReportContent.PersonalData.CreditCard" = "信用卡資訊";
+"ReportContent.PersonalData.LoginCredentials" = "登入憑證";
+"ReportContent.PersonalData.Documents" = "證件文件";
+"ReportContent.PersonalData.IDDocuments" = "身分證件";
+"ReportContent.PersonalData.Passport" = "護照資訊";
+"ReportContent.PersonalData.Doxxing" = "肉搜 / 公開個資";
+"ReportContent.PersonalData.LeakedData" = "外洩資料";
+"ReportContent.PersonalData.DatabaseLeak" = "資料庫外洩";
+"ReportContent.PersonalData.PersonalInfo" = "個人資訊";
+
+"ReportContent.Scam.Scam" = "詐騙";
+"ReportContent.Scam.Fraud" = "詐欺";
+"ReportContent.Scam.Impersonation" = "冒充他人";
+"ReportContent.Scam.ImpersonatingMe" = "冒充我本人";
+"ReportContent.Scam.ImpersonatingOther" = "冒充他人";
+"ReportContent.Scam.ImpersonatingBusiness" = "冒充企業或商家";
+"ReportContent.Scam.ImpersonatingPublicFigure" = "冒充公眾人物";
+"ReportContent.Scam.ImpersonatingTelegram" = "冒充 Telegram 官方";
+"ReportContent.Scam.FakeOfficialAccount" = "仿冒官方帳號";
+"ReportContent.Scam.Phishing" = "網路釣魚";
+"ReportContent.Scam.PhishingLink" = "釣魚連結";
+"ReportContent.Scam.AccountTheft" = "盜取帳號";
+"ReportContent.Scam.FinancialFraud" = "金融詐騙";
+"ReportContent.Scam.InvestmentScam" = "投資詐騙";
+"ReportContent.Scam.CryptoScam" = "加密貨幣詐騙";
+"ReportContent.Scam.FakeGiveaway" = "虛假抽獎 / 贈品";
+"ReportContent.Scam.PonziScheme" = "龐氏騙局";
+"ReportContent.Scam.PyramidScheme" = "傳銷騙局";
+"ReportContent.Scam.FakeGoods" = "虛假商品或服務";
+"ReportContent.Scam.FakeShop" = "虛假商店";
+"ReportContent.Scam.FraudulentServices" = "詐欺性服務";
+"ReportContent.Scam.JobScam" = "求職詐騙";
+"ReportContent.Scam.RomanceScam" = "感情詐騙";
+"ReportContent.Scam.ScamBot" = "詐騙機器人";
+"ReportContent.Scam.FakeBot" = "仿冒機器人";
+"ReportContent.Scam.FakeChannel" = "仿冒頻道";
+"ReportContent.Scam.FakeGroup" = "仿冒群組";
+"ReportContent.Scam.MisleadingInfo" = "誤導性資訊";
+"ReportContent.Scam.FalseInfo" = "虛假資訊";
+"ReportContent.Scam.Misinformation" = "不實資訊";
+"ReportContent.Scam.Disinformation" = "惡意造謠";
+"ReportContent.Scam.FakeNews" = "假新聞";
+
+"ReportContent.Copyright.Infringement" = "版權侵權";
+"ReportContent.Copyright.MyCopyright" = "侵犯我的版權";
+"ReportContent.Copyright.OtherCopyright" = "侵犯他人版權";
+"ReportContent.Copyright.Piracy" = "盜版內容";
+"ReportContent.Copyright.Trademark" = "商標侵權";
+"ReportContent.Copyright.CounterfeitGoods" = "仿冒商品";
+
+"ReportContent.Spam.UnwantedAds" = "垃圾廣告";
+"ReportContent.Spam.Advertising" = "推廣廣告";
+"ReportContent.Spam.CommercialSpam" = "商業垃圾訊息";
+"ReportContent.Spam.MassMessaging" = "大量群發";
+"ReportContent.Spam.Flood" = "洗版";
+"ReportContent.Spam.RepetitiveMessages" = "重複訊息";
+"ReportContent.Spam.BotSpam" = "機器人垃圾訊息";
+"ReportContent.Spam.AutomatedSpam" = "自動群發垃圾訊息";
+"ReportContent.Spam.ScamOrPhishing" = "詐騙或釣魚";
+"ReportContent.Spam.MaliciousLinks" = "惡意連結";
+"ReportContent.Spam.SuspiciousLinks" = "可疑連結";
+"ReportContent.Spam.UnwantedLinks" = "垃圾連結";
+"ReportContent.Spam.UnwantedInvites" = "騷擾邀請";
+"ReportContent.Spam.AddedToGroup" = "將我拉入群組";
+"ReportContent.Spam.UnwantedMessages" = "騷擾訊息";
+
+"ReportContent.Ad.HideAllAds" = "隱藏所有廣告";
+"ReportContent.Ad.RemoveAds" = "移除廣告";
+"ReportContent.Ad.NotInterested" = "不感興趣";
+"ReportContent.Ad.Irrelevant" = "內容不相關";
+"ReportContent.Ad.Repetitive" = "重複出現";
+"ReportContent.Ad.AlreadySeen" = "已經看過";
+"ReportContent.Ad.SeenTooOften" = "出現過於頻繁";
+"ReportContent.Ad.Misleading" = "誤導性內容";
+"ReportContent.Ad.SpamOrMisleading" = "垃圾或誤導性廣告";
+"ReportContent.Ad.MisleadingOrScam" = "誤導或詐騙";
+"ReportContent.Ad.Deceptive" = "欺騙性內容";
+"ReportContent.Ad.Clickbait" = "標題黨";
+"ReportContent.Ad.Inappropriate" = "內容不當";
+"ReportContent.Ad.InappropriateContent" = "不當內容";
+"ReportContent.Ad.Offensive" = "令人反感";
+"ReportContent.Ad.OffensiveContent" = "冒犯性內容";
+"ReportContent.Ad.ShockingContent" = "令人不適的內容";
+"ReportContent.Ad.Illegal" = "違法內容";
+"ReportContent.Ad.IllegalContent" = "非法內容";
+"ReportContent.Ad.ProhibitedContent" = "違禁內容";
+"ReportContent.Ad.ViolatesGuidelines" = "違反廣告準則";
+
+"ReportContent.Policy.ViolatesToS" = "違反服務條款";
+"ReportContent.Policy.ViolatesGuidelines" = "違反 Telegram 準則";
+"ReportContent.Policy.Defamation" = "誹謗中傷";
+"ReportContent.Policy.Insults" = "侮辱謾罵";
+"ReportContent.Policy.Annoying" = "令人厭煩";
+"ReportContent.Policy.Disagree" = "不認同此內容";
+"ReportContent.Policy.DontWantToSee" = "不想看到此內容";

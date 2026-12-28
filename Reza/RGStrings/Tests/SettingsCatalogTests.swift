@@ -50,6 +50,9 @@ extension String {
         assert(contains("照片 上传", "settings.photos", "outgoingPhotoQuality"))
         assert(contains("分隔线", "settings.chatList", "hideChatListSeparators"))
         assert(contains("检查更新", "updates", "check"))
+        assert(contains("AltStore", "updates", "altStoreSource"))
+        assert(contains("一键退群", "pro.tools", "inactiveChats"))
+        assert(RGSettingsDestination.parse(URL(string: "tg://rg/settings?page=inactiveChats")!, appSpecificScheme: "fixture-app") == RGSettingsDestination(page: "inactiveChats"))
         assert(contains("感叹号", "pro.notifications", "hideTabBarPermissionWarnings"))
         assert(contains("权限", "pro.notifications", "hideTabBarPermissionWarnings"))
         assert(contains("实验性通知恢复", "pro.notifications", "notificationRecoveryExperiment"))
@@ -107,6 +110,8 @@ extension String {
         assert(RGSettingsDestination(page: "diagnostics", item: "datacenters") == RGSettingsDestination(page: "datacenters", item: "start"))
         assert(contains("字体", "fonts", "latin"))
         assert(contains("灵动岛", "updates", "liveActivity"))
+        assert(contains("双向", "settings.profiles", "showMutualContact"))
+        assert(RGSettingsCatalog.results(query: "mutual", language: "en").contains { $0.destination.page == "settings.profiles" && $0.destination.item == "showMutualContact" })
         assert(RGSettingsCatalog.results(query: "   ", language: "en").isEmpty)
         assert(RGSettingsCatalog.results(query: "unrecognized setting xyz", language: "en").isEmpty)
         for url in ["https://rg/settings?page=pro.privacy", "tg://user:secret@rg/settings?page=llm", "tg://rg/settings?page=llm&page=updates", "tg://rg/settings?page=unknown", "tg://rg/settings?page=llm&item=../apiKey", "tg://rg/settings?page=llm&apiKey=secret", "tg://rg/settings?page=llm#value", "tg://rg/settings?page=llm&item="] {

@@ -171,6 +171,10 @@ public final class RGAdFilterSession {
         lock.lock(); defer { lock.unlock() }
         return enabledSnapshot
     }
+    public var currentEpoch: UInt64 {
+        lock.lock(); defer { lock.unlock() }
+        return cacheEpoch
+    }
     private final class Cached {
         let input: RGAdInput; let mediaIdentity: String; let projection: RGAdProjection?; let revision: UInt32; let preservesMedia: Bool; let completed: Bool
         // Weak identity memoization avoids re-extracting entities on every bubble/preview read.
@@ -462,7 +466,7 @@ public final class RGAdFilterSession {
                 } else if let semantic = semanticCache?.inMemoryResult(for: semanticCache?.key(for: input), input: input) {
                     resolved = try knowledge.project(input, sourceGroup: group, semantic: semantic, sampleId: sampleId)
                     completed = true
-                    shouldRecord = false
+                    shouldRecord = true // MARK: Regram — still record detections on semantic-cache hits (matches prepareFastResult).
                 } else if initial.projection.disposition != .keep {
                     resolved = initial.projection
                     completed = false
@@ -508,7 +512,8 @@ public final class RGAdFilterSession {
             queue.async { [weak self] in
                 guard let self, self.cacheEpoch == epoch else { return }
                 for (message, input, mediaIdentity, projected) in toRecord {
-                    guard self.canProject(message, accountPeerId: accountPeerId) else { continue }
+                    guard self.canProject(message, accountPeerId: accountPeerId),
+                          self.allowsRecording(peerId: message.id.peerId, accountPeerId: accountPeerId) else { continue }
                     try? self.store.recordDetection(input: input, messageKey: rgAdSampleKey(message), mediaKinds: rgAdMediaKinds(message), mediaIdentity: mediaIdentity, projection: projected)
                 }
             }
@@ -588,7 +593,7 @@ public final class RGAdFilterSession {
     }
 
     private func capacity(_ scope: Scope) -> Int {
-        switch scope { case .history, .historyView: return 512; case .pinned, .pinnedView: return 64; case .chatList: return 8192 }
+        switch scope { case .history, .historyView: return 1024; case .pinned, .pinnedView: return 64; case .chatList: return 8192 }
     }
 
     private func priority(_ scope: Scope) -> Int {
@@ -744,7 +749,8 @@ public final class RGAdFilterSession {
             // settings epoch before recording; a correction may already have replaced it.
             let epoch = batch.epoch, account = batch.account
             queue.async {
-                guard self.cacheEpoch == epoch, self.canProject(message, accountPeerId: account) else { return }
+                guard self.cacheEpoch == epoch, self.canProject(message, accountPeerId: account),
+                      self.allowsRecording(peerId: message.id.peerId, accountPeerId: account) else { return }
                 try? self.store.recordDetection(input: input, messageKey: rgAdSampleKey(message), mediaKinds: rgAdMediaKinds(message), mediaIdentity: mediaIdentity, projection: projected)
             }
         }
@@ -817,7 +823,7 @@ public final class RGAdFilterSession {
                 }
             }
             for message in batch.messages where hidden.contains(message.id) && !shouldHide(message, accountPeerId: batch.account, scope: batch.scope) {
-                if let input = batch.inputs[message.id] {
+                if let input = batch.inputs[message.id], allowsRecording(peerId: message.id.peerId, accountPeerId: batch.account) {
                     let projection = RGAdProjection(disposition: .hide, text: "", entities: [], buttons: [], removedRanges: [], removedButtonIds: [], hideLinkPreview: true)
                     try? store.recordDetection(input: input, messageKey: rgAdSampleKey(message), mediaKinds: rgAdMediaKinds(message), mediaIdentity: batch.identities[message.id] ?? "", projection: projection)
                 }
@@ -882,6 +888,16 @@ public final class RGAdFilterSession {
             ?? settings.chatPreferences(accountId: accountId, peerId: peerValue)
         let revealed = revealedPeerIds ?? settings.temporarilyVisiblePeerIds(accountId: accountId)
         return chatPref.adFiltering != false && !revealed.contains(peerValue)
+    }
+
+    // MARK: Regram — allow per-chat opt-out of automatic sample recording while keeping filtering active.
+    private func allowsRecording(peerId: PeerId, accountPeerId: PeerId, preferences: [String: RGChatPreferences]? = nil) -> Bool {
+        let settings = RGSimpleSettings.shared
+        let accountId = accountPeerId.toInt64()
+        let peerValue = peerId.toInt64()
+        let chatPref = preferences.map { $0[RGChatPreferences.key(accountId: accountId, peerId: peerValue)] ?? RGChatPreferences() }
+            ?? settings.chatPreferences(accountId: accountId, peerId: peerValue)
+        return chatPref.adRecording != false
     }
 
     private func canProjectReply(in message: Message, accountPeerId: PeerId) -> Bool {

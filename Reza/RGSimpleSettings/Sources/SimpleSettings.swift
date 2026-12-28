@@ -398,6 +398,7 @@ public class RGSimpleSettings {
         case panguSpacing
         case warnOnStoriesOpen
         case showProfileId
+        case showMutualContact // MARK: Regram
         case sendWithReturnKey
         case chatPreferences
         case filterNotifications
@@ -643,6 +644,7 @@ public class RGSimpleSettings {
         Keys.allowDownloadingStories.rawValue: false,
         Keys.warnOnStoriesOpen.rawValue: false,
         Keys.showProfileId.rawValue: true,
+        Keys.showMutualContact.rawValue: true,
         Keys.sendWithReturnKey.rawValue: false,
         Keys.unlimitedPinnedChats.rawValue: true,
         Keys.saveEditHistory.rawValue: true,
@@ -676,6 +678,47 @@ public class RGSimpleSettings {
         Keys.panguSpacing.rawValue: false,
         Keys.filterNotifications.rawValue: false,
         Keys.saveEditHistory.rawValue: true,
+    ]
+
+    // MARK: Regram — canonical list of every key persisted in the shared App Group UserDefaults
+    // suite. Kept `static` so full-wipe cleanup can clear them without instantiating `.shared`
+    // (which would run `migrate()` and write keys back).
+    public static let sharedUserDefaultsKeys: [String] = [
+        Keys.pinnedMessageNotifications.rawValue,
+        Keys.mentionsAndRepliesNotifications.rawValue,
+        Keys.showRepostToStoryV2.rawValue,
+        Keys.messageFilterRules.rawValue,
+        Keys.blockedPeerIds.rawValue,
+        Keys.groupHiddenSenders.rawValue,
+        Keys.groupNotificationSenders.rawValue,
+        Keys.messageFilterDisabledPeerIds.rawValue,
+        Keys.antiRevokePeerIds.rawValue,
+        Keys.antiRevokeDisabledPeerIds.rawValue,
+        Keys.ghostDontReadStories.rawValue,
+        Keys.ghostDontSendOnline.rawValue,
+        Keys.ghostDontSendTyping.rawValue,
+        Keys.panguSpacing.rawValue,
+        Keys.filterNotifications.rawValue,
+        Keys.saveEditHistory.rawValue,
+        Keys.disableAllAds.rawValue,
+        Keys.antiRevoke.rawValue,
+        Keys.antiRevokeIgnoreBots.rawValue,
+        Keys.antiAutoDelete.rawValue,
+        Keys.antiSelfDestruct.rawValue,
+        Keys.antiScreenshotNotification.rawValue,
+        Keys.allowSavingProtectedContent.rawValue,
+        Keys.allowDownloadingStories.rawValue,
+        "migrated_\(Keys.showRepostToStory.rawValue)",
+        "migrated_\(Keys.saveEditHistory.rawValue)",
+        "pinnedMessageNotificationsExceptions",
+        "mentionsAndRepliesNotificationsExceptions",
+        "customDoHEnabled",
+        "customDoHEndpoint",
+        "ipVersionPolicy",
+        Keys.localDNSForProxyHost.rawValue,
+        "disableBackupAddresses",
+        RGNotificationExperiment.key,
+        "legacyNotificationsFix"
     ]
     
     @UserDefault(key: Keys.hidePhoneInSettings.rawValue)
@@ -1521,6 +1564,9 @@ public class RGSimpleSettings {
 
     @UserDefault(key: Keys.showProfileId.rawValue)
     public var showProfileId: Bool
+
+    @UserDefault(key: Keys.showMutualContact.rawValue)
+    public var showMutualContact: Bool
     
     @UserDefault(key: Keys.showDC.rawValue)
     public var showDC: Bool
@@ -2278,7 +2324,8 @@ public func getRGMaxPendingParts(_ default: Int) -> Int {
     let currentDownloadSetting = RGSimpleSettings.shared.downloadSpeedBoost
     switch (currentDownloadSetting) {
         case RGSimpleSettings.DownloadSpeedBoostValues.enabled.rawValue:
-            return 8
+            // MARK: Regram — never throttle Rust fast-download windows (16/32) down to 8.
+            return max(`default`, 8)
         default:
             return `default`
     }

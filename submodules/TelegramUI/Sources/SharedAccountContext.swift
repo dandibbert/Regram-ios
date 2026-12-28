@@ -768,6 +768,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                         switch result {
                             case let .authorized(account):
                                 setupAccount(account, fetchCachedResourceRepresentation: fetchCachedResourceRepresentation, transformOutgoingMessageMedia: transformOutgoingMessageMedia)
+                                rgRegisterLocalPremiumAccountPeerId(account.peerId) // MARK: Regram — seed local Premium before reading initial accountPeer.isPremium.
                                 let engine = TelegramEngine(account: account)
                                 return combineLatest(
                                     engine.data.get(
@@ -787,8 +788,8 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                                     let (limitsConfiguration, contentSettings, appConfiguration, availableReplyColors, availableProfileColors) = configuration
                                     let (accountPeer, userLimits, premiumUserLimits) = premiumData
                                     let isPremium = accountPeer?.isPremium ?? false
-                                    let isRealPremium = accountPeer?.rgIsRealPremium ?? false // MARK: Regram
-                                    return .ready(id, account, attributes.sortIndex, (limitsConfiguration._asLimits(), contentSettings, appConfiguration, availableReplyColors, availableProfileColors, (isPremium, isRealPremium, isPremium ? premiumUserLimits : userLimits)))
+                                    let isRealPremium = accountPeer?.rgIsRealPremium ?? false // MARK: Regram — server-enforced user limits must follow real Premium.
+                                    return .ready(id, account, attributes.sortIndex, (limitsConfiguration._asLimits(), contentSettings, appConfiguration, availableReplyColors, availableProfileColors, (isPremium, isRealPremium, isRealPremium ? premiumUserLimits : userLimits)))
                                 }
                             case let .upgrading(progress):
                                 return .single(.upgrading(progress))

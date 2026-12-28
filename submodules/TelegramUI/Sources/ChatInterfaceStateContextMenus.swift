@@ -2494,6 +2494,24 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                     f(.dismissWithoutContent)
                 }))
                 rgCollect(.forwardNoQuote, action)
+            } else if rgForwardRestricted && RGSimpleSettings.shared.allowSavingProtectedContent && !messages.contains(where: { $0.containsSecretMedia }) {
+                // MARK: Regram — force-forward copy-protected messages by materializing media locally and re-sending as fresh messages.
+                let forceForwardAction: ContextMenuItem = .action(ContextMenuActionItem(text: "ContextMenu.ForceForward".i18n(chatPresentationInterfaceState.strings.rgLanguageCode), icon: { theme in
+                    return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Forward"), color: theme.contextMenu.primaryColor)
+                }, action: { _, f in
+                    interfaceInteraction.forwardMessages(selectAll || isImage ? messages : [message], "rgForceForward")
+                    f(.dismissWithoutContent)
+                }))
+                rgCollect(.forward, forceForwardAction)
+                if message.id.peerId != context.account.peerId {
+                    let saveToCloudAction: ContextMenuItem = .action(ContextMenuActionItem(text: i18n("ContextMenu.SaveToCloud", chatPresentationInterfaceState.strings.rgLanguageCode), icon: { theme in
+                        return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Fave"), color: theme.contextMenu.primaryColor)
+                    }, action: { _, f in
+                        interfaceInteraction.forwardMessages(selectAll || isImage ? messages : [message], "rgForceForwardToCloud")
+                        f(.dismissWithoutContent)
+                    }))
+                    rgCollect(.saveToCloud, saveToCloudAction)
+                }
             }
         }
         
@@ -3409,6 +3427,14 @@ func chatAvailableMessageActionsImpl(engine: TelegramEngine, accountPeerId: Engi
             let myCopyProtection = myCopyProtectionMap[peerId]
             if copyProtection == true || myCopyProtection == true {
                 return true
+            } else if let peer = getPeer(peerId) {
+                // MARK: Regram — raw fallback when peers were supplied in memory without Postbox cached data.
+                if let group = peer as? TelegramGroup, group.flags.contains(.copyProtectionEnabled) {
+                    return true
+                } else if let channel = peer as? TelegramChannel, channel.flags.contains(.copyProtectionEnabled) {
+                    return true
+                }
+                return nil
             } else {
                 return nil
             }
@@ -3439,7 +3465,11 @@ func chatAvailableMessageActionsImpl(engine: TelegramEngine, accountPeerId: Engi
                     }
                 }
                 
-                if message.isCopyProtected() || message.containsSecretMedia {
+                // MARK: Regram — keep raw message-level copy protection (e.g. non-forwardable bot
+                // messages with protect_content=True) visible even when allowSavingProtectedContent
+                // overrides Message.isCopyProtected(), so multi-select panels route to force-forward
+                // instead of attempting a server-side forward that Telegram rejects.
+                if message.isCopyProtected() || message.flags.contains(.CopyProtected) || message.containsSecretMedia {
                     isCopyProtected = true
                 }
                 
